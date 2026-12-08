@@ -1,0 +1,2885 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>東工大英語 単語テスト（Google Keep連携）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn {
+      transition: all 0.15s ease;
+    }
+    .choice-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.65rem;
+      height: 1.65rem;
+      padding: 0 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 0.375rem;
+      border: 1px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #475569;
+      box-shadow: 0 1px 0 #cbd5e1;
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pill-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #4f46e5;
+      box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+    }
+    .pill-inactive {
+      background-color: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .pill-inactive:hover {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-14 sm:h-16 gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">
+            EN
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">東工大英語 単語テスト</h1>
+            <p class="text-xs text-slate-500 hidden sm:block">Google Keep 抽出データ収録・5択クイズ＆復習管理</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 text-xs font-medium flex-wrap justify-end">
+          <span id="header-today-time-badge" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">今日 0秒</span>
+          <span id="header-total-badge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 hidden sm:inline-block">全 273 語</span>
+          <span id="header-review-badge" class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">復習 0 語</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav id="main-tabs" class="flex gap-1 -mb-px overflow-x-auto" aria-label="メインタブ">
+        <button id="tab-btn-normal" type="button" data-tab="normal"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600">
+          通常テスト
+        </button>
+        <button id="tab-btn-review" type="button" data-tab="review"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300 flex items-center gap-1.5">
+          <span>過去の不正解を復習</span>
+          <span id="tab-review-count" class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 text-xs font-bold rounded-full bg-rose-100 text-rose-700">0</span>
+        </button>
+        <button id="tab-btn-add" type="button" data-tab="add"
+          class="tab-btn whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300">
+          単語を追加
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== TAB 1: 通常テスト ==================== -->
+    <section id="view-normal" class="fade-in space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">通常テストの設定</h2>
+          <p class="text-sm text-slate-500 mt-1">Google Keep の英単語リストからランダムに出題します。不正解・分からない単語は自動的に復習リストへ記録されます。</p>
+        </div>
+
+        <!-- リスト選択 -->
+        <div class="space-y-2">
+          <label for="normal-list-select" class="block text-sm font-semibold text-slate-700">出題するリスト</label>
+          <select id="normal-list-select"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+          </select>
+        </div>
+
+        <!-- 出題数選択 -->
+        <div class="space-y-2">
+          <span class="block text-sm font-semibold text-slate-700">出題数</span>
+          <div id="normal-count-group" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button type="button" data-count="5" class="normal-count-btn pill-inactive border rounded-xl py-2.5 text-sm font-semibold">5問</button>
+            <button type="button" data-count="10" class="normal-count-btn pill-active border rounded-xl py-2.5 text-sm font-semibold">10問</button>
+            <button type="button" data-count="15" class="normal-count-btn pill-inactive border rounded-xl py-2.5 text-sm font-semibold">15問</button>
+            <button type="button" data-count="all" class="normal-count-btn pill-inactive border rounded-xl py-2.5 text-sm font-semibold">全問</button>
+          </div>
+        </div>
+
+        <!-- 選択肢を隠すオプション -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+          <label class="flex items-start gap-3 cursor-pointer select-none">
+            <input id="normal-hide-choices" type="checkbox"
+              class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <div>
+              <span class="block text-sm font-semibold text-slate-800">最初は選択肢を隠す（「選択肢を表示」を押してから選ぶ）</span>
+              <span class="block text-xs text-slate-500 mt-0.5">英単語だけを見て自分で意味を思い浮かべてから選択肢を開けます（Enter / Space で表示）。</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- 開始ボタン -->
+        <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="normal-summary-hint" class="text-xs text-slate-500"></p>
+          <button id="start-normal-btn" type="button"
+            class="w-full sm:w-auto px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span>テストを開始する</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 日別のテスト学習時間 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">日別のテスト学習時間</h3>
+            <p class="text-xs text-slate-500 mt-0.5">テスト画面を開いて解いている時間だけを自動記録します（別画面へ移ると自動停止）。</p>
+          </div>
+          <button id="reset-study-time-btn" type="button"
+            class="text-xs font-semibold text-slate-400 hover:text-rose-600 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+            記録をリセット
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+            <div class="text-xs font-semibold text-emerald-700">今日の時間</div>
+            <div id="study-today-total" class="text-lg sm:text-xl font-extrabold text-emerald-900 mt-0.5 tabular-nums">0秒</div>
+          </div>
+          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3">
+            <div class="text-xs font-semibold text-indigo-700">累計時間</div>
+            <div id="study-all-total" class="text-lg sm:text-xl font-extrabold text-indigo-900 mt-0.5 tabular-nums">0秒</div>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <div class="text-xs font-semibold text-slate-600">学習日数</div>
+            <div id="study-days-count" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0日</div>
+          </div>
+        </div>
+
+        <div id="study-history-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- 収録リスト概要 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-800">読み込み済み Google Keep 単語リスト</h3>
+          <span id="loaded-lists-summary" class="text-xs font-medium text-slate-500"></span>
+        </div>
+        <div id="loaded-lists-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 過去の不正解を復習 ==================== -->
+    <section id="view-review" class="hidden fade-in space-y-6">
+      <!-- 復習テスト設定 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">過去の不正解を復習</h2>
+            <p class="text-sm text-slate-500 mt-1">通常テストや復習テストで間違えた単語・分からない単語を集中復習できます。</p>
+          </div>
+          <div id="review-status-pill" class="self-start sm:self-center px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+            現在の復習対象：0 語
+          </div>
+        </div>
+
+        <!-- 復習設定グリッド -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <!-- 出題順 -->
+          <div class="space-y-2">
+            <span class="block text-sm font-semibold text-slate-700">出題順</span>
+            <div id="review-order-group" class="grid grid-cols-2 gap-2">
+              <button type="button" data-order="mistakes" class="review-order-btn pill-active border rounded-xl py-2.5 px-2 text-xs sm:text-sm font-semibold">間違えた回数が多い順</button>
+              <button type="button" data-order="random" class="review-order-btn pill-inactive border rounded-xl py-2.5 px-2 text-xs sm:text-sm font-semibold">ランダム</button>
+            </div>
+          </div>
+
+          <!-- 出題数 -->
+          <div class="space-y-2">
+            <span class="block text-sm font-semibold text-slate-700">出題数</span>
+            <div id="review-count-group" class="grid grid-cols-4 gap-2">
+              <button type="button" data-count="5" class="review-count-btn pill-inactive border rounded-xl py-2.5 text-xs sm:text-sm font-semibold">5問</button>
+              <button type="button" data-count="10" class="review-count-btn pill-active border rounded-xl py-2.5 text-xs sm:text-sm font-semibold">10問</button>
+              <button type="button" data-count="15" class="review-count-btn pill-inactive border rounded-xl py-2.5 text-xs sm:text-sm font-semibold">15問</button>
+              <button type="button" data-count="all" class="review-count-btn pill-inactive border rounded-xl py-2.5 text-xs sm:text-sm font-semibold">全問</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 復習オプション -->
+        <div class="space-y-3 bg-slate-50 rounded-xl border border-slate-200 p-4">
+          <label class="flex items-start gap-3 cursor-pointer select-none">
+            <input id="review-remove-on-correct" type="checkbox" checked
+              class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <div>
+              <span class="block text-sm font-semibold text-slate-800">復習テストで2回連続正解した単語を復習リストから外す</span>
+              <span class="block text-xs text-slate-500 mt-0.5">※通常テストで正解しても削除されません。復習テストで1回正解すると「1/2」、2回連続で正解すると復習リストから卒業します（途中で間違えると0/2に戻ります）。</span>
+            </div>
+          </label>
+          <div class="border-t border-slate-200 pt-3">
+            <label class="flex items-start gap-3 cursor-pointer select-none">
+              <input id="review-hide-choices" type="checkbox"
+                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <div>
+                <span class="block text-sm font-semibold text-slate-800">最初は選択肢を隠す（「選択肢を表示」を押してから選ぶ）</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="review-empty-hint" class="text-xs text-slate-500"></p>
+          <button id="start-review-btn" type="button"
+            class="w-full sm:w-auto px-7 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span>復習テストを開始する</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- リセット対策・バックアップ＆復元 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">リセット対策・Google Keep 連携バックアップ</h3>
+          <p class="text-xs text-slate-500 mt-1">アプリを閉じても復習リストが消えないよう、Google Keep の「復習用英単語リスト」メモや JSON ファイルで保存・復元できます。</p>
+        </div>
+
+        <!-- ワンクリックコピー & JSON入出力 -->
+        <div class="flex flex-wrap gap-2.5">
+          <button id="copy-keep-review-btn" type="button"
+            class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Keep「復習用英単語リスト」形式でワンクリックコピー</span>
+          </button>
+
+          <button id="export-json-btn" type="button"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>JSON書き出し</span>
+          </button>
+
+          <label class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>JSON読み込み</span>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+
+        <!-- 貼り付け復元 -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-100">
+          <label for="restore-review-textarea" class="block text-sm font-semibold text-slate-700">
+            Keepの復習メモ／JSONを貼り付けて復元
+          </label>
+          <textarea id="restore-review-textarea" rows="4"
+            placeholder="Google Keep の「復習用英単語リスト」からコピーしたテキスト、または JSON をここに貼り付けてください。&#10;例：curfew：門限、夜間外出禁止令 [×2]"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="restore-merge-btn" type="button"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">
+              貼り付け内容を追加して復元（マージ）
+            </button>
+            <button id="restore-replace-btn" type="button"
+              class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold transition">
+              貼り付け内容で上書き復元
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 現在の復習単語一覧 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-800">復習リスト登録済みの単語</h3>
+          <button id="clear-review-btn" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-800 hidden">すべて削除</button>
+        </div>
+        <div id="review-list-container" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 単語を追加 ==================== -->
+    <section id="view-add" class="hidden fade-in space-y-6">
+      <!-- 写真からAIで自動抽出 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-lg font-bold text-slate-900">英文の写真から単語を自動抽出</h2>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">AI自動生成</span>
+            </div>
+            <p class="text-sm text-slate-500 mt-1">英文の写真をアップすると、ターゲット1900よりハイレベルで東工大英語に重要な単語を自動抽出し、日本語訳と1〜2文の解説付きで問題に追加します。</p>
+          </div>
+          <span id="gemini-key-status-badge" class="self-start px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 shrink-0">APIキー未設定</span>
+        </div>
+
+        <!-- Gemini APIキー設定パネル -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold text-slate-700">Gemini API キー設定（端末内に保存・無料枠で利用可）</span>
+            <button id="toggle-api-guide-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline">
+              キーの取得方法を見る
+            </button>
+          </div>
+
+          <div id="api-guide-box" class="hidden rounded-lg bg-white border border-indigo-100 p-3 text-xs text-slate-600 space-y-1.5 leading-relaxed">
+            <p class="font-bold text-slate-800">無料 API キーの取得手順（約1分）：</p>
+            <p>1. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold underline">Google AI Studio</a> を開き、Google アカウントでログインします。</p>
+            <p>2.「API キーを作成」を押して発行されたキー（AIza...）をコピーします。</p>
+            <p>3. 下の入力欄に貼り付けて「保存」を押します（キーはこの端末のブラウザ内にのみ保存され、外部に公開されません）。</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="gemini-api-key-input" type="password" autocomplete="off"
+              placeholder="AIza... で始まる Gemini API キーを入力"
+              class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+            <div class="flex gap-2">
+              <button id="save-gemini-key-btn" type="button"
+                class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
+                保存
+              </button>
+              <button id="clear-gemini-key-btn" type="button"
+                class="hidden px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-300 text-xs sm:text-sm font-semibold transition">
+                削除
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+            <label for="gemini-model-select" class="font-semibold">使用モデル：</label>
+            <select id="gemini-model-select"
+              class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none">
+              <option value="gemini-3.8-flash">gemini-3.8-flash（推奨）</option>
+              <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 写真選択 & リスト名 -->
+        <div class="space-y-3">
+          <div class="space-y-1.5">
+            <label for="photo-list-name" class="block text-sm font-semibold text-slate-700">リスト名（空欄なら AI が英文のテーマから自動設定）</label>
+            <input id="photo-list-name" type="text" placeholder="例：【東工大英語】2025年度 第1問"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+          </div>
+
+          <div class="space-y-2">
+            <span class="block text-sm font-semibold text-slate-700">英文の写真（複数枚も選択可）</span>
+            <label class="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50/80 transition p-5 cursor-pointer text-center">
+              <svg class="w-7 h-7 text-indigo-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span class="text-sm font-bold text-indigo-700">写真を撮影・またはアルバムから選択</span>
+              <span class="text-xs text-slate-500">長文が2〜4ページにわたる場合もまとめて選べます</span>
+              <input id="photo-file-input" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+          </div>
+
+          <div id="photo-thumbs-grid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <div id="photo-error-box" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm text-rose-800 font-medium"></div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="photo-status-text" class="text-xs font-medium text-slate-500">英文の写真を選ぶと、重要単語を自動で抜き出します。</p>
+          <button id="extract-photo-btn" type="button" disabled
+            class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <span id="extract-photo-btn-label">写真から重要単語を抽出する</span>
+          </button>
+        </div>
+
+        <!-- AI抽出結果プレビュー -->
+        <div id="photo-result-box" class="hidden bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h4 id="photo-result-title" class="text-xs font-bold text-slate-700 uppercase tracking-wide">抽出された単語（チェックした単語を追加）</h4>
+            <div class="flex gap-2">
+              <button id="photo-copy-keep-btn" type="button"
+                class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold transition">
+                Keep用にコピー
+              </button>
+              <button id="photo-add-to-quiz-btn" type="button"
+                class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                出題リストに追加
+              </button>
+            </div>
+          </div>
+          <div id="photo-result-list" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- 従来の Keep メモ貼り付け -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Google Keep の単語メモを取り込む（テキスト貼り付け）</h2>
+          <p class="text-sm text-slate-500 mt-1">Google Keep に保存した英単語メモのテキストを貼り付けて出題リストへ追加することもできます。</p>
+        </div>
+
+        <div class="space-y-2">
+          <label for="add-list-name" class="block text-sm font-semibold text-slate-700">リスト名（空欄の場合は日付で自動命名）</label>
+          <input id="add-list-name" type="text" placeholder="例：【東工大英語】単語・熟語（2024年度 第1問）"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none" />
+        </div>
+
+        <div class="space-y-2">
+          <label for="add-raw-text" class="block text-sm font-semibold text-slate-700">Keep メモのテキストを貼り付け</label>
+          <textarea id="add-raw-text" rows="8"
+            placeholder="対応形式の例：&#10;1. corroborate (動)&#10;意味: 確証する、裏付ける&#10;説明: 実験や証拠によって説を正しいと証明すること。&#10;&#10;または：&#10;**curfew**：門限、夜間外出禁止令&#10;説明：特定の時間以降の外出を禁止する規則。&#10;&#10;または1行形式：&#10;ubiquitous : 至る所にある"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono"></textarea>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="add-preview-status" class="text-xs font-medium text-slate-500">テキストを貼り付けると自動で単語を検出します。</p>
+          <div class="flex gap-2">
+            <button id="clear-add-btn" type="button"
+              class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-semibold transition">
+              クリア
+            </button>
+            <button id="add-words-btn" type="button" disabled
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition">
+              出題リストに追加
+            </button>
+          </div>
+        </div>
+
+        <div id="add-preview-box" class="hidden bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+          <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wide">検出プレビュー</h4>
+          <div id="add-preview-list" class="space-y-1.5 max-h-52 overflow-y-auto text-sm"></div>
+        </div>
+      </div>
+
+      <!-- 追加済みカスタムリスト一覧 -->
+      <div id="custom-lists-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <h3 class="text-sm font-bold text-slate-800 mb-3">このアプリで追加したリスト</h3>
+        <div id="custom-lists-container" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: クイズ画面 ==================== -->
+    <section id="view-quiz" class="hidden fade-in space-y-5">
+      <!-- クイズ上部ステータス -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 min-w-0 flex-wrap">
+            <span id="quiz-mode-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 shrink-0">通常テスト</span>
+            <span id="quiz-progress-text" class="text-sm font-bold text-slate-800">第 1 / 10 問</span>
+            <span id="quiz-session-timer" class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold tabular-nums">今回 00:00</span>
+          </div>
+          <button id="quiz-abort-btn" type="button"
+            class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg hover:bg-slate-100 transition">
+            中断して戻る
+          </button>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div id="quiz-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <!-- 問題カード -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+        <div class="space-y-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="quiz-source-list" class="text-xs font-medium px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600"></span>
+            <span id="quiz-wrong-badge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200"></span>
+          </div>
+          <div class="flex items-center gap-3 flex-wrap pt-1">
+            <h2 id="quiz-word" class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight break-words"></h2>
+            <button id="quiz-speak-btn" type="button" title="英語の発音を再生 (en-US)" aria-label="発音を再生"
+              class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 text-indigo-600 border border-indigo-200 transition shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 選択肢非表示時の「選択肢を表示」エリア -->
+        <div id="quiz-reveal-area" class="hidden py-6 text-center">
+          <button id="reveal-choices-btn" type="button"
+            class="px-7 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm sm:text-base shadow-sm transition inline-flex items-center gap-2.5">
+            <span>選択肢を表示</span>
+            <span class="text-xs font-medium px-2 py-0.5 rounded bg-indigo-500/70 text-indigo-50">Enter / Space</span>
+          </button>
+        </div>
+
+        <!-- 5択選択肢エリア -->
+        <div id="quiz-choices-area" class="space-y-2.5"></div>
+
+        <!-- 解答後フィードバック -->
+        <div id="quiz-feedback" class="hidden fade-in rounded-xl border p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span id="feedback-icon" class="text-lg"></span>
+              <span id="feedback-title" class="font-bold text-base"></span>
+            </div>
+            <span id="feedback-review-status" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div class="space-y-1.5 text-sm">
+            <div>
+              <span class="font-bold text-slate-600">正解の訳：</span>
+              <span id="feedback-meaning" class="font-bold text-slate-900"></span>
+            </div>
+            <div id="feedback-note-wrap" class="text-slate-700 leading-relaxed bg-white/80 rounded-lg p-3 border border-slate-200/70">
+              <span class="font-bold text-slate-600 block text-xs mb-1">Keep 内の解説・文脈</span>
+              <p id="feedback-note" class="text-sm"></p>
+            </div>
+          </div>
+          <div class="pt-1 flex justify-end">
+            <button id="quiz-next-btn" type="button"
+              class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition inline-flex items-center justify-center gap-2">
+              <span id="quiz-next-label">次の問題へ</span>
+              <span class="text-xs font-normal text-slate-300">Enter</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- キーボードガイド -->
+        <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+          <span>ショートカット：</span>
+          <span><kbd class="font-mono font-semibold text-slate-600">1</kbd>〜<kbd class="font-mono font-semibold text-slate-600">5</kbd> 選択</span>
+          <span><kbd class="font-mono font-semibold text-slate-600">Enter</kbd> 次へ / 選択肢を表示</span>
+          <span><kbd class="font-mono font-semibold text-slate-600">Space</kbd> 選択肢を表示</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: 結果画面 ==================== -->
+    <section id="view-result" class="hidden fade-in space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-5">
+        <div class="space-y-1">
+          <span id="result-mode-label" class="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700"></span>
+          <h2 class="text-2xl font-extrabold text-slate-900">テスト結果</h2>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl mx-auto">
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+            <div class="text-xs font-semibold text-slate-500">正答数</div>
+            <div id="result-score" class="text-2xl font-extrabold text-slate-900 mt-0.5">0 / 0</div>
+          </div>
+          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3.5">
+            <div class="text-xs font-semibold text-indigo-600">正答率</div>
+            <div id="result-accuracy" class="text-2xl font-extrabold text-indigo-700 mt-0.5">0%</div>
+          </div>
+          <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
+            <div class="text-xs font-semibold text-rose-600">ミス / 不明</div>
+            <div id="result-wrong-count" class="text-2xl font-extrabold text-rose-700 mt-0.5">0</div>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+            <div class="text-xs font-semibold text-emerald-700">解答時間</div>
+            <div id="result-elapsed-time" class="text-xl sm:text-2xl font-extrabold text-emerald-800 mt-0.5 tabular-nums">0秒</div>
+          </div>
+        </div>
+        <p id="result-today-study-note" class="text-xs font-semibold text-emerald-700"></p>
+
+        <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+          <button id="result-retry-wrong-btn" type="button"
+            class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition">
+            間違えた問題だけ復習する
+          </button>
+          <button id="result-retry-same-btn" type="button"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition">
+            同じ条件でもう一度
+          </button>
+          <button id="result-back-btn" type="button"
+            class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-sm transition">
+            トップへ戻る
+          </button>
+        </div>
+      </div>
+
+      <!-- 全問解答一覧 -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <h3 class="text-base font-bold text-slate-900">全問の解答一覧</h3>
+        <div id="result-answers-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. Google Keep から抽出した英単語データ（全19リスト・273語）
+    //    ※英単語リスト以外のメモは除外済み
+    //    ※「復習用英単語リスト」メモは未作成のため初期復習リストは空
+    // =========================================================================
+    const INITIAL_KEEP_LISTS = [
+      {
+        name: "9. 2015年度 第1問",
+        items: [
+          ["curfew", "門限、夜間外出禁止令", "特定の時間以降の外出を禁止する規則。本文では中世ヨーロッパの夜間外出禁止令を指す。"],
+          ["fend off", "〜を寄せ付けない、〜をかわす", "fend は「追い払う」。fend off A で「Aを撃退する・防ぐ」。本文では夜に遭遇する盗賊や狼などを追い払うという意味。"],
+          ["on one’s guard", "警戒して、用心して", "guard は「警備・警戒」。be on one’s guard で「警戒している」という重要表現。本文では夜の街では誰に対しても警戒しておくべきだ、という意味。"],
+          ["parchment", "羊皮紙", "古い文書を書くために使われた動物の皮。本文ではEkirchが古い羊皮紙の文書を調べ、昔の睡眠についての手掛かりを探したという文脈。"],
+          ["dazzle", "〜をまぶしくさせる、目をくらませる", "強い光などによって一時的に目がくらむこと。dazzle the eyes で「目をくらませる」。"],
+          ["psychiatrist", "精神科医", "psychiatrist は精神医学（psychiatry）を専門とする医師。psychologist「心理学者」と区別する。"],
+          ["meditation", "瞑想", "本文では、2回の睡眠の間の覚醒時間が「瞑想のような時間」だったという意味で使われている。学術・健康系の英文で出やすい語。"],
+          ["anthropologist", "人類学者", "anthropology「人類学」＋-ist「〜を研究する人」。本文ではナイジェリアの文化を研究する人類学者を指す。"],
+          ["leap forward", "大きな進歩、飛躍", "leap は「跳躍」。take a leap forward で「大きく進歩する」。本文ではロンドンが街路灯の設置によって大きく発展したことを表す。"],
+          ["throw a wrench into 〜", "〜をめちゃくちゃにする、〜に支障をきたす", "wrench は「レンチ」。throw a wrench into ～ は「計画などにレンチを投げ込む」という比喩から、「物事の進行を妨げる」という意味になる。本文では人工光が生態系に悪影響を与えることを表す。"],
+          ["circadian", "概日性の、約24時間周期の", "circadian rhythm「概日リズム」は、生物に備わる約24時間周期の生理的リズム。本文の中心テーマであり、科学系長文では非常に重要。"]
+        ]
+      },
+      {
+        name: "10. 2014年度 第2問",
+        items: [
+          ["propensity", "傾向、性向", "「propensity to do」で「〜する傾向」。tendency よりも「ある行動をしやすい性質」というニュアンスが強い。"],
+          ["at a loss", "途方に暮れて、困惑して", "「be at a loss (as to) ～」で「〜についてどうしてよいか分からない」。loss は「失うこと」から、「判断材料を失っている」というイメージ。"],
+          ["straightforward", "単純明快な、分かりやすい；率直な", "複雑なものを回りくどくなく直接的に扱うこと。straight + forward から「まっすぐ前へ」というイメージ。"],
+          ["distress signal", "救難信号、苦痛・危険を知らせる信号", "distress は「苦痛・困窮・危機」。本文のように「助けを必要としていることを知らせる信号」という意味でも使われる。"],
+          ["helplessness", "無力感、どうすることもできない状態", "helpless「無力な」＋ -ness「〜であること」。本文では、涙が「自分が無力で助けを必要としていること」を示すという文脈。"],
+          ["vulnerable", "傷つきやすい、弱い、攻撃を受けやすい", "「外部からの攻撃・影響を受けやすい」という意味。vulnerable to ～「〜に対して弱い」の形が重要。"],
+          ["empathy", "共感、感情移入", "他人の感情や立場を理解し、その気持ちを共有すること。sympathy「同情」と異なり、「相手の内面を理解する」というニュアンスが強い。"],
+          ["linger", "長く残る、なかなか消えない；長居する", "本文の persist into adulthood に近く、「感情・影響などが長く残る」という意味で使える。"],
+          ["acoustic", "音響の、音の", "acoustics「音響学」から派生。acoustic signal なら「音による信号」。"],
+          ["nuance", "微妙な差異、ニュアンス", "意味・感情などの「細かな違い」。read the nuances of ～ で「〜の微妙な違いを読み取る」。"],
+          ["advantageous", "有利な、都合のよい", "advantage「利点」に -ous「〜の性質をもつ」がついた形。be advantageous for/to ～「〜にとって有利である」。"],
+          ["piety", "敬虔さ、信仰心", "特に宗教的な「敬虔さ」を指す。本文の pious tears「敬虔な涙」と関連する語。"],
+          ["cathartic", "感情を解放してすっきりさせる、浄化作用のある", "Catharsis「感情の浄化」から派生。a cathartic experience なら「感情を吐き出してすっきりする体験」。"],
+          ["sorrow", "深い悲しみ、悲哀", "sadness より文学的・重い響きをもつ語。joy and sorrow のように対比して使われることも多い。"],
+          ["catch A unaware", "不意にAを襲う、Aの不意を突く", "本文の tears catch us unaware は「涙が私たちを不意打ちする」→「思いがけず涙が出てしまう」という意味。"]
+        ]
+      },
+      {
+        name: "11. 東大オープン2026",
+        items: [
+          ["verbalize", "言語化する", "verbalizing our feelings（感情を言語化する）のように、心理学や脳科学の文脈でよく登場します。verbal（言葉の）の動詞形です。"],
+          ["regulate", "調整する、制御する", "emotion regulation（感情制御）など、システムや生体機能の文脈で頻出します。"],
+          ["outrageous", "常軌を逸した、法外な", "エッセイにおいて、筆者の強い感情や驚きを表す際によく使われます。"],
+          ["anticipation", "期待、予期", "in anticipation（期待して）という熟語で覚えると実用的です。"],
+          ["ritual", "儀式、習慣的行為", "宗教的な儀式だけでなく、日常の「決まりきった習慣」を指す際にもよく使われる抽象語です。"],
+          ["materialise (materialize)", "現れる、実現する", "本来は「物質化する」ですが、文脈上「（期待していたプレゼントが）姿を現す」という意味で使われています。"],
+          ["sulk", "すねる、むくれる", "エッセイ特有の表現。文脈から感情を推測する力が試されます。"],
+          ["striking", "著しい、際立った", "What is most striking is...（最も際立っているのは…）のように、論理展開で重要なポイントを強調する際に使われるマーカー的な形容詞です。"],
+          ["chaotic", "無秩序な、混沌とした", "chaos（カオス）の形容詞形。自然科学や進化の文脈で、初期状態などを表すのに使われます。"],
+          ["trait", "特徴、特性", "生物学において「遺伝的形質」を指す超頻出単語です。"],
+          ["afford", "（機会などを）与える、提供する", "can afford to do（〜する余裕がある）が有名ですが、東工大レベルでは「（環境や脳が）〜をもたらす、提供する」という第4文型的な用法がよく狙われます。"],
+          ["deceive", "だます", "deceive people into thinking（人を騙して〜と思い込ませる）という構造でよく使われます。"],
+          ["concrete", "具体的な", "abstract（抽象的な）の対義語。論理構成を追う上で「ここから具体例が始まる」という合図になります。"],
+          ["robust", "頑丈な、たくましい", "ロボット工学やITの分野で「システムが堅牢である」ことを示す際にも使われる重要語です。"],
+          ["entity", "実体、存在", "哲学や科学の文章で「独立した存在」を指す非常によく出る抽象語です。"],
+          ["anthropomorphic", "擬人化された、人間に似た", "ロボット工学（ヒューマノイドなど）のテーマではキーワードになる単語です。"]
+        ]
+      },
+      {
+        name: "12. 2013年度 第2問",
+        items: [
+          ["in concert", "協力して、一斉に", "音楽のコンサートではなく「調和・一致」の原義から。文中の \"act in concert\" は「協力して行動する」の意。直訳でつまずかないように注意。"],
+          ["medium", "媒体、手段", "中間を意味するだけでなく、情報や文化を伝える「媒介物」を指す。歴史の保存・伝達の文脈で極めて重要。"],
+          ["embodiment", "体現、具体化", "em(〜にする) + body(体) + ment。抽象的な概念（ここでは伝統）を具体的な形にしたもの。東工大特有の抽象論理を読むためのキーとなる名詞。"],
+          ["transmission", "伝達、継承", "動詞 transmit の名詞形。世代間での言語や文化の「受け渡し」を表す文脈で頻出。"],
+          ["yield (to ~)", "〜に屈する、〜に道を譲る", "他動詞の「産出する」ばかり覚えていると足をすくわれる多義語。文中の \"usefulness yields to the evident fact\" は「有用性は明白な事実に道を譲る（負ける）」という論理関係を示す超重要語。"],
+          ["lineage", "血統、系統", "line(線)から派生。遺伝学や進化の文脈（生物学的なつながり）で頻出する単語。"],
+          ["entail", "〜を伴う、〜を必然的に引き起こす", "論理的帰結を示す動詞。ある事象が別の事象を必然的に巻き込む際に使われる、硬い学術的表現。"],
+          ["diffuse", "散漫な、拡散した", "ここでは明確な境界を持たない「不明確な」まとまりを示す。生物学的な種（species）のはっきりした境界との対比で使われている点を見抜くことが重要。"]
+        ]
+      },
+      {
+        name: "13. 2020年度 第2問",
+        items: [
+          ["corroborate", "確証する、裏付ける", "実験や証拠によって、ある説や報告を「正しいと証明する」という文脈でよく使われます。"],
+          ["frown upon", "〜に難色を示す、不賛成である", "直訳は「〜に眉をひそめる」。倫理審査委員会（Review boards）などが実験計画に対して否定的な態度を取る文脈で登場しています。"],
+          ["prospective", "前向きの、将来の、予期される", "本文では prospective timing（前向きのタイミング測定＝これから起こる時間の長さを意識して測ること）として使われており、retrospective（回顧的な）との対比が論理の核となっています。"],
+          ["retrospective", "回顧的な、過去に遡っての", "接頭辞 retro-（後ろへ）＋ spect（見る）から。事後に「あの時どれくらい時間が経ったか」を思い出す文脈で使われています。"],
+          ["innumerable", "無数の、数え切れないほどの", "in-（否定）＋ number（数）＋ -able（できる）。極めて数が多いことを強調する抽象語です。"],
+          ["warp", "歪める、歪む", "主観的な時間の感覚が「歪む」という文脈で使用されています。科学・論説文でデータや認識が歪む際によく使われる動詞です。"],
+          ["engrossed", "没頭して、夢中になって", "be engrossed in ~（〜に没頭している）の形で頻出。本に夢中になっている時、時間が経つのが早く感じる文脈で登場しています。"],
+          ["subtend", "（弧や角度が）〜に対向する、（一定の範囲を）占める", "幾何学用語から派生し、ここでは記憶の中で「（一定の割合や記憶の枠組みを）占める」という抽象的なニュアンスで使われている、非常に難易度の高い識別語です。"],
+          ["be in accord with", "〜と一致して、〜と調和して", "accord（一致・調和）。主観的な判断が正確な状況判断と「一致している」という文脈で使われています。"],
+          ["in and of itself", "それ自体としては、本来は", "強調表現。ある現象や事実（ここでは時間の過大評価）が「それ単体として見れば」驚くべきことではない、と論理を進める際に使われます。"],
+          ["A watched pot never boils", "待つ身は長い（見つめられている鍋は決して沸騰しない）", "有名な英語のことわざです。時間を意識しすぎると、時間が経つのが遅く感じられるという心理的現象を例えるメタファーとして使われています。"]
+        ]
+      },
+      {
+        name: "14. 2013年度 第1問（科学的アプローチ・論理マーカー特化）",
+        items: [
+          ["document（動詞）", "〜を記録する、実証する", "名詞「文書」は基本ですが、東工大英語では動詞として「データや証拠を記録・実証する」という意味で頻出します。本文では \"tree rings document annual...\"（年輪が毎年の〜を記録している）と使われています。"],
+          ["correlate", "〜を（相互に）関連づける、相関させる", "科学的分析の基本となる動詞。「AとBを照らし合わせて関係性を見出す」という文脈で使われ、\"correlating A against B\" という形で登場しています。"],
+          ["trigger", "〜を引き起こす、誘発する", "因果関係を決定づける超重要論理マーカー。「気候の変動」が「降水量の激しい変化を引き起こす」という、原因から結果への流れを明確にします。"],
+          ["compelling", "説得力のある、人を納得させる", "\"compelling evidence\"（説得力のある証拠）というコロケーションで超頻出。単なる思いつきの理論が、科学的データによって「強力に裏付けられた」ことを示す評価の形容詞です。"],
+          ["speculative", "推測に基づく、確たる証拠のない", "compelling と対比される重要な形容詞。\"dismissed as overly speculative\"（過度に推測に過ぎないと退けられた）とあり、「証拠がない仮説」から「事実」への変遷を読み解く鍵になります。"],
+          ["hypothesize", "仮説を立てる", "名詞 hypothesis（仮説）の動詞形。現象に対して「とりあえずの理論を構築する」という、科学的アプローチの第一歩を示す語です。"],
+          ["disintegrate", "崩壊する、分解する", "integrate（統合する）の対義語。単なる「破壊」ではなく、システムや国家などのまとまりが「内部から瓦解していく」ニュアンスを持ち、文明の終焉を描写するのに適した抽象語です。"],
+          ["exhort", "強く勧める、熱心に説く", "著者の主張や、研究者のスタンスを決定づける動詞。本文の終盤で \"exhorts fellow historians to examine...\"（他の歴史学者たちに検証するよう強く促している）と、今後の研究への熱意を示しています。"]
+        ]
+      },
+      {
+        name: "15. 2013年度 第1問",
+        items: [
+          ["pinnacle", "絶頂、頂点", "本文：at its pinnacle（その絶頂期に）。歴史の盛衰を語る文脈で非常によく使われる表現です。"],
+          ["enduring", "不朽の、永続的な、長年続く", "動詞 endure（耐える）から派生した形容詞。enduring mystery で「長年の謎」という定番のコロケーションです。"],
+          ["chronicle", "年代記、記録", "出来事を時間順に記録したものを指します。本文では樹木の年輪（tree rings）を「この木の生涯の記録（chronicle）」と比喩的に表現しています。"],
+          ["extrapolate", "（既知の事実から）推測する、外挿する", "理系英語の超重要単語。一部のデータから、まだ見ぬ過去や未来の数値を「論理的に予測・推測する」という文脈で必須です。"],
+          ["demise", "崩壊、終焉、消滅", "国家や文明、制度などの「終焉・滅亡」を表す格調高い抽象名詞です。"],
+          ["circumstantial", "状況的な、状況証拠の", "直接的な決定打ではなく、周りの状況から推測されるだけの「間接的な」という意味。科学的議論の文脈でよく登場します。"],
+          ["succumb (to...)", "（病気や災害などに）屈する、倒れる、滅びる", "難関大好みの自動詞表現。文明が干ばつ（droughts）に「耐えかねて滅びた」という因果関係を正確に読み解くために不可欠です。"]
+        ]
+      },
+      {
+        name: "16. プロシード模試（高2） 第4問",
+        items: [
+          ["arguably（副）", "ほぼ間違いなく、議論の余地はあるが（〜だろう）", "最上級の表現とともに使われることが多く、筆者の主張を論理的にサポートする重要マーカーです。"],
+          ["abundance（名）", "豊かさ、大量、豊富", "動詞 abound（豊富にある）の名詞形。今回の文脈では「展示品が多すぎる」という過剰さのニュアンスを含みます。"],
+          ["offhandedly（副）", "何気なく、即座に", "下線部（イ）の言い換え問題のターゲット。文脈から「気負わずに、自然に」発言したニュアンスを掴む必要があります。"],
+          ["straightforward（形）", "分かりやすい、率直な、単純な", "抽象的な概念を説明する際、論理を次のステップ（音楽や人生観）へ展開させるための繋ぎとして機能しています。"],
+          ["acquisitiveness（名）", "（物質的な）獲得性、強欲さ、所有欲", "動詞 acquire の派生語。西洋的な「物質を蓄積する」という価値観を一言の抽象名詞に要約した重要語です。"],
+          ["backward（形・副）", "逆の、後方への、時代遅れの", "思想やプロセスの順序が「あべこべである」という意味。東洋思想から見れば西洋の蓄積型思考は逆行しているという対比を表現しています。"],
+          ["disturbance（名）", "妨害、邪魔、乱すもの", "動詞 disturb の名詞形。物質的な蓄積が、人生の幸福を乱すものに変わってしまうという逆説を説明しています。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2015年度 第2問）",
+        items: [
+          ["finality", "最終的な確定性、決定的な感じ", "final（最終の）から派生。「with the finality of ～」で「～のような、覆しようのない確定的な感じで」という意味。"],
+          ["relevance", "関連性、適切さ", "relevant（関連のある）の名詞形。「relevance to ～」で「～との関連性」。情報やデータが議論にどれだけ関係するかを表す。"],
+          ["credibility", "信頼性、信用性", "credible（信頼できる）＋ -ity。「the credibility of ～」で「～の信頼性」。科学的な結果・情報の信頼性を論じる文章で重要。"],
+          ["distill", "抽出する、要約する", "本文では「情報を選別して有用な知識に凝縮する」という意味。distill A into B「AをBに凝縮する」の形に注意。"],
+          ["heuristics", "経験則、発見的手法", "厳密な計算ではなく、経験や直感に基づいて問題を効率よく解決するための方法。heuristic は形容詞・名詞でも使われる。"],
+          ["honed", "磨き上げられた、研ぎ澄まされた", "hone「磨く、鍛える」の過去分詞。本文の「shortcuts honed over millions of years」は「何百万年もの間に磨き上げられた近道・判断法」。"],
+          ["invaluable", "非常に貴重な、かけがえのない", "in-（否定）＋ valuable（価値のある）だが、「価値がない」ではなく「価値をつけられないほど価値がある」という意味。"],
+          ["fiscal", "財政の、国庫の", "本文の fiscal predictions は「財政予測」。economic（経済の）と区別し、fiscal は特に政府の収入・支出など「財政」に関する語。"],
+          ["skepticism", "懐疑的な態度、懐疑論", "skeptic（懐疑論者）から派生。科学的な結論を無条件に信じず、根拠を検証しようとする姿勢を表す。"],
+          ["transparently", "透明性をもって、明確に", "transparent（透明な）から派生。本文では「科学的な発見を他者が検証できるよう、過程や根拠を隠さず明らかにする」という意味。"],
+          ["computational", "計算機による、コンピューター計算の", "compute（計算する）→ computation（計算）→ computational。「computational findings」で「コンピューター計算によって得られた研究結果」。"],
+          ["contextualize", "文脈の中で捉える、文脈を与える", "context（文脈）＋ -ualize。「結果を単独で見るのではなく、背景や条件を踏まえて理解する」という意味。"],
+          ["capitalize on ～", "～をうまく利用する、～につけ込む", "「capitalize on the Information Age」で「情報化時代をうまく利用する」。capitalize は「大文字にする」だけでなく、この熟語では「機会などを利用する」の意味。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2016年度 第1問）",
+        items: [
+          ["eavesdrop", "盗み聞きする、傍受する", "本来は「人の会話をこっそり聞く」という意味。eavesdrop on ～「～を盗み聞きする・傍受する」の形で使われる。本文ではイルカが他のイルカのクリック音を聞き取るという意味。"],
+          ["garrulous", "おしゃべりな、話好きな", "人や動物が非常によくしゃべることを表すやや難しい形容詞。本文では、イルカが非常に多くの音声を発することを表している。"],
+          ["vocalization", "発声、発声による音", "vocalize「声を出す」から派生した名詞。動物の鳴き声・発声を扱う科学論文でよく使われる。"],
+          ["sophistication", "洗練、複雑さ、高度さ", "sophisticated「高度な、洗練された」の名詞形。本文の「sophistication of dolphins」は、イルカの高度で複雑な能力を指している。"],
+          ["circumstantial", "状況に基づく、状況的な", "circumstance「状況」から派生した語。circumstantial evidence「状況証拠」は重要表現で、直接的な証拠ではなく、周辺的な事実から推測する証拠をいう。"],
+          ["cognition", "認知、認識", "cognitive「認知の」と同じ語源を持つ名詞。心理学・脳科学では「情報を知覚・理解・記憶・判断する働き」という意味で頻出する。"],
+          ["trajectory", "軌道、進路、経路", "物体がたどる軌道だけでなく、本文のように「進化の道筋・発展の経路」という抽象的な意味でも使われる。"],
+          ["quixotic", "非現実的な、空想的な", "文学作品『ドン・キホーテ』の主人公に由来する形容詞。現実離れした理想を追い求めるような性質を表す。本文では dolphin language を探す研究を「非現実的な探求」と表現している。"],
+          ["coalesce", "合体する、融合する、一つにまとまる", "複数のものが集まって一つになること。本文では複数のイルカの同盟関係がまとまるという意味で使われている。coalesce into ～「～に融合する」。"],
+          ["cosmopolitan", "世界中に分布する、広く適応した", "本来は「世界市民的な」という意味。生物について使うと「世界各地に生息する、広く分布する」という意味になる。"],
+          ["upstart", "成り上がり者、新興のもの", "もともとは「突然勢力を伸ばした新参者」というニュアンスを持つ。本文の「our upstart genus」は、人類を「比較的新しく現れた生物種」と表現している。"],
+          ["averted", "回避された、防がれた", "avert「～を避ける・防ぐ」の過去分詞。本文の「was averted」は「（集団座礁が）回避された」という意味。"],
+          ["ecological niche", "生態的地位、生態的ニッチ", "生物が生態系の中で占める役割・生活上の位置を表す。単なる「生息場所」ではなく、食物・競争相手などを含めた生態系内での役割を指す。"],
+          ["stranding", "座礁、（海洋動物の）漂着", "strand「座礁させる・動けなくする」から派生。本文では dolphins の mass stranding「イルカの集団座礁」という重要な意味で使われている。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2016年度 第2問）",
+        items: [
+          ["run low on funds", "資金が底をつきかける、資金不足になる", "run low on ～で「～が少なくなってくる」。funds は「資金」で、run low on money/resources などにも使う。"],
+          ["norm", "標準、普通のこと、規範", "the norm で「普通のこと・一般的な状態」。become the norm「普通になる」という形に注意。"],
+          ["brim with", "〜で満ちている", "be brimming with ～「～であふれている」。物理的に満杯という意味だけでなく、poverty, enthusiasm など抽象的なものにも使える。"],
+          ["squeeze", "圧迫、締め付け", "経済的な文章では「財政的な圧迫・苦境」の意味で使われる。tighten its squeeze「圧迫を強める」のように使える。"],
+          ["lull A into doing", "Aを油断させて〜させる、Aに〜だと思い込ませる", "lull A into believing ～「Aを安心させて～だと思い込ませる」。本文では「図書館はいつまでも存在すると信じ込ませる」という意味。"],
+          ["go the way of 〜", "〜と同じ道をたどる、〜と同じ運命になる", "本文の go the way of Detroit は「デトロイトと同じような衰退の道をたどる」の意。抽象的な「運命・末路」を表す重要表現。"],
+          ["last-gasp", "最後のあがきの、土壇場の", "last-gasp vote は「最後の望みをかけた投票」。last-gasp effort「最後のあがき・最後の努力」も重要。"],
+          ["turn down", "①断る、拒否する　②（提案などを）否決する", "本文では税率引き上げ案を「否決する」の意。turn down an offer「申し出を断る」などにも使われる。"],
+          ["pose as 〜", "〜を装う、〜になりすます", "本文では「図書館反対派を装う」。pose は「ポーズをとる」だけでなく、「〜を装う」という意味にも注意。"],
+          ["turnout", "投票率、参加者数", "voter turnout で「投票率」。turn out「参加する・来る」とは区別して、名詞 turnout は選挙・イベントなどでよく使われる。"],
+          ["patron", "利用者、顧客、後援者", "図書館・美術館などの利用者を指す重要語。library patrons なら「図書館利用者」。"],
+          ["faux", "偽物の、見せかけの", "フランス語由来で、「本物ではない・偽の」という意味。faux opponent「偽の反対派」のように使われている。"],
+          ["landslide", "①圧勝　②地滑り", "landslide victory で「圧倒的勝利・大勝」。選挙の記事では特に①の意味が重要。"],
+          ["in turn", "①今度は、順番に　②その結果として", "本文の The advertising agency, in turn, won ～ は「その結果／その見返りとして、広告会社は～を得た」という流れ。"],
+          ["circulate", "循環する、流通する、（図書などを）貸し出す", "本文では図書館が本・映画・音声資料などを「貸し出す」という意味。money/news circulates「金・情報が流通する」も重要。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2021年度 <1,2>）",
+        items: [
+          ["misconception", "誤解、誤った認識", "mis-「誤った」＋conception「考え・認識」。misconception about ～「～についての誤った認識」の形で使われる。"],
+          ["fallacy", "誤った考え、誤謬", "一見もっともらしいが、論理的に間違っている考えを指す。technology fallacy のように、評論文で「誤った考え方」を表す重要語。"],
+          ["urge", "強い欲求、衝動", "urge for ～で「～を強く求める気持ち」。need よりも「強く求める」というニュアンスがある。"],
+          ["calligraphy", "書道、能書", "calli-「美しい」＋-graphy「書くこと」。本文では中国の高度な「書」の技術を指している。"],
+          ["extravagant", "途方もなく大げさな、過度な", "extravagant pronouncements で「大げさな主張・断言」。単に「ぜいたくな」だけでなく、「度を越した」という意味にも注意。"],
+          ["pronouncement", "公式な声明、断言、主張", "pronounce「発言する・宣言する」から派生した名詞。評論文では「公に述べられた主張・断言」の意味で使われる。"],
+          ["parchment", "羊皮紙", "動物の皮を加工して作った、古代・中世に使われた筆記材料。paperとの対比で重要。"],
+          ["adept", "熟達した、～に熟練した", "be adept at ～「～に熟達している」の形が重要。本文では mathematics, astronomy, accounting, and architecture に熟達していたという意味。"],
+          ["literacy", "読み書き能力、識字能力", "literate「読み書きのできる」＋-cy。expand literacy は「識字能力を広める・識字率を高める」という意味。"],
+          ["bureaucracy", "官僚制度、官僚機構", "bureau「役所・事務局」＋-cracy「統治」。government bureaucracy で「政府の官僚機構」。"],
+          ["facilitate", "～を容易にする、促進する", "本文の technology is only a facilitator は「技術は社会変化を促進するものにすぎない」という意味。facilitate A「Aを容易にする」は長文で非常に重要。"],
+          ["futile", "無益な、無駄な", "futile to do ～「～しても無駄だ」の形が重要。It is futile to denounce technology itself. のように使われる。"],
+          ["denounce", "～を非難する、糾弾する", "強い調子で公然と非難すること。criticize よりも強い語で、評論・社会問題の文章でよく出る。"],
+          ["entail", "～を伴う、～を必然的に引き起こす", "entail A「Aを必然的に伴う」。本文の technology … would entail a technology that radically changed… では、「技術が～を必然的に伴う」という論理関係を表している。"],
+          ["pragmatic", "実際的な、実用的な", "理論よりも実際の結果・効果を重視すること。pragmatic solution「現実的・実用的な解決策」のように使われる。"],
+          ["credentials", "資格、能力を証明するもの", "ある仕事・活動をするのに必要な資格や経歴などを指す。credentials needed to ～「～するのに必要な資格・条件」の形に注意。"],
+          ["in flux", "変動して、流動的で", "状況や制度などが「まだ安定せず、変化している」ことを表す。be in flux「変動している」。"],
+          ["dedicate", "〜を捧げる、〜を専念させる", "dedicate A to B「AをBに捧げる・専念させる」の形が重要。dedicate one’s time to ～「時間を～に充てる」。"],
+          ["leisure", "余暇、自由時間", "仕事などをせず自由に使える時間。leisure time「余暇」の形でもよく使われる。"],
+          ["hereditary", "遺伝性の、遺伝による", "heredity「遺伝」と同じ語源。hereditary trait「遺伝形質」のように、親から子へ受け継がれる性質を表す。"],
+          ["precursor", "先駆者、前身、前兆", "後に現れるものに先立って存在するもの。a precursor to ～「～の先駆け・前身」という形が重要。"],
+          ["elude", "〜を逃れる、〜を理解・把握できない", "単に「逃げる」だけでなく、「理解することができない」「発見できない」という意味でも使われる。本文の mystery had long eluded scientists は「謎が長い間科学者たちには解明できなかった」。"],
+          ["affix", "〜を貼り付ける、〜を付ける", "affix A to B「AをBに貼り付ける・取り付ける」。本文では蝶を傷つけずにタグを取り付けるという意味。"],
+          ["crowdsourcing", "クラウドソーシング、一般の人々から情報・協力を集めること", "crowd「大勢の人」＋sourcing「調達」。専門家だけでなく、多数の一般市民からデータや知識を集める方法を指す。"],
+          ["seminal", "画期的な、後の発展に大きな影響を与えた", "研究・著作などについて「その後の研究や考え方の発展の基礎となった」という意味。seminal work「画期的な研究・著作」。"],
+          ["predatory", "捕食性の、他の動物を捕食する", "predator「捕食者」から派生した語。predatory birds「肉食性・捕食性の鳥」のように、生物学的な文脈で使われる。"],
+          ["outlaw", "〜を法律で禁止する", "outlaw A「Aを法律で禁止する」。本文のwas outlawedは「法律で禁止された」という意味。単なる forbid より「法的に禁止する」というニュアンスが強い。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2021年度 市民科学の英文）",
+        items: [
+          ["in flux", "流動的である、絶えず変化している", "文頭の「科学を行うための資格（credentials）は in flux であった」や後半の「science is in flux again」で使われる重要表現。固定化されておらず、移り変わりが激しい状態を表します。"],
+          ["leisure time", "余暇、自由時間", "専門家（occupation）ではなく、アマチュアや市民が自らの自由時間を使って科学に貢献する（citizen science）という文章の核心をつかむための基本語。"],
+          ["experimental breeding", "実験的品種改良、交配実験", "Gregor Mendel（メンデル）のエンドウ豆の実験など、科学の歴史的背景を説明する文脈で登場する学術用語。"],
+          ["seminal", "重大な影響力を持つ、画期的な", "Rachel Carsonの著書 Silent Spring（『沈黙の春』）を修飾する語。単なる「種子・精子の」という意味から派生して、のちの世代に大きな影響を与える業績に対して使われます。"],
+          ["endangered", "絶滅危惧の、危ぶまれている", "DDTなどの農薬によって猛禽類（predatory birds）が危機に瀕した文脈（endangered species）で頻出。"],
+          ["thinner", "薄くなった", "鳥の卵の殻が薄くなった（thinned their eggshells）現象を表す形容詞・動詞の活用。環境汚染の影響を読み解く上で重要なキーワード。"],
+          ["outlaw", "非合法化する、法律で禁止する", "Migratory Bird Treaty Act（渡り鳥条約法）によって野鳥の卵の収集が「非合法化された（was outlawed）」という歴史的事実を追うための語。"],
+          ["collaborate", "協力する、共同で作業する", "科学者同士、あるいは科学者と市民が共に研究を進める現代の科学のあり方（citizen science）を示す重要動詞。"],
+          ["frontier", "最先端、フロンティア、未開拓分野", "“keeping advancing the frontiers” で「（研究の）最先端を進め続ける」という意味。学術的な長文で好まれる表現です。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2017年度 第3問）",
+        items: [
+          ["inexorably", "容赦なく、避けられないように", "ある変化が止められず、必然的に進んでいく様子を表す。inexorably throughout ～「～を通じて容赦なく・着実に」。"],
+          ["fluctuation", "変動、変化", "特に気温・価格・数値などが上下すること。fluctuate「変動する」の名詞形。重要な用法：fluctuations in temperature「気温の変動」"],
+          ["amplify", "～を増幅する、強める", "もともと「大きくする」という意味で、本文では「栽培する動機がより強くなる」という意味。重要な用法：amplify the incentive to ～「～する動機を強める」"],
+          ["offspring", "子、子孫", "人間にも動物にも使える「子・子孫」を表す語。本文では「親から生まれた子」を指す。"],
+          ["domesticate", "～を家畜化する、～を栽培化する", "野生の動物や植物を、人間が利用できるように飼育・栽培すること。本文のテーマである「農耕の起源」で重要な語。"],
+          ["reliant on ～", "～に頼っている、～に依存している", "rely on ～「～に頼る」の形容詞表現。本文では「人間に依存している」という意味で使われている。"],
+          ["accrue", "徐々に蓄積する、積み重なる", "時間の経過とともに利益・変化・効果などが少しずつ積み重なること。本文の「innovations continued to accrue」では「革新が次々と積み重なっていった」。"],
+          ["nomadic", "遊牧の、遊牧民の、定住しない", "nomad「遊牧民・放浪者」の形容詞。nomadic lifestyle「遊動生活・遊牧生活」のように使われる。"],
+          ["necessity", "必要性、必然性", "necessary「必要な」から派生した名詞。本文では、定住生活を維持するために農耕を行う「必要性」という意味。"],
+          ["forage", "食料を探し回る、餌をあさる", "野生の動植物などを食料として探し集めること。foraging「食料採集」の形で、狩猟採集社会についての英文で頻出。"],
+          ["abundance", "豊富さ、豊富なもの", "abundant「豊富な」の名詞形。natural abundance of ～「～が自然に豊富に存在すること」の形に注意。"],
+          ["deteriorate", "悪化する、劣化する", "状態・環境・経済などが以前より悪くなること。本文では「世界の気候が急激に悪化した」という意味。"],
+          ["abruptly", "突然、急に", "abrupt「突然の、急な」の副詞形。本文の「climate deteriorated abruptly」のように、急激な変化を表すときに重要。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2017年度 第2問）",
+        items: [
+          ["literacy", "読み書き能力、識字能力", "単に文字を読める・書けるという能力だけでなく、文章を理解し、適切に扱う能力を指す。literacy involves three skills のように、特定の分野における基礎的能力を表すこともある。"],
+          ["cue", "手がかり、合図", "何かを判断したり、行動したりするための手がかり。cue in a text で「文章中の手がかり」という意味になる。"],
+          ["analogous to ～", "～と類似した、～に対応する", "単に似ているというより、構造や働きなどに共通点があることを表す。学術的な文章で比較・類推を行う際によく使われる。"],
+          ["automaticity", "自動性、自動的に行われる性質", "意識的に考えたり注意を払ったりしなくても、ある動作が自動的に行われる性質。本文では、文字を書く際に手や指が自動的に動く性質を指している。"],
+          ["orthography", "正書法、正しい綴りの体系", "ある言語において、単語をどのように綴るかについての規則や体系。true orthography は「正しい綴りの体系」という意味。"],
+          ["in unison", "声をそろえて、一斉に、同時に", "複数の人が同じタイミングで同じことをすることを表す。本文のwere recited in unisonは「一斉に暗唱された」。"],
+          ["recite", "暗唱する、朗読する", "覚えた文章や詩などを声に出して述べること。特に、暗記した内容を口頭で再現するニュアンスがある。"],
+          ["in isolation", "孤立して、切り離して、単独で", "他のものとの関係を考慮せず、個別に扱うこと。本文では、単語をその意味や文脈から切り離して教えることを表している。"],
+          ["resurface", "再浮上する、再び現れる", "一度表面から姿を消した問題や考えなどが、再び注目されること。本文では、読書の重要性に関する考えが再び現れたという意味。"],
+          ["controversial", "議論を呼ぶ、意見が分かれる", "人々の間で意見の対立や論争を引き起こす性質を表す。controversial issueで「議論の分かれる問題」。"],
+          ["irrelevant", "無関係な、関連性のない", "ある問題や目的との関連性がないことを表す。relevant（関連性のある）に否定の接頭辞 ir- が付いた語。irrelevant to ～「～と無関係な」。"],
+          ["linguistic", "言語の、言語学的な", "language（言語）に関係する形容詞。linguistic principles は「言語学的原理」。学術論文や言語に関する評論で重要。"],
+          ["illuminating", "理解を深める、解明に役立つ、啓発的な", "もともとは「光を当てる」という意味の illuminate の派生語。抽象的な内容について使う場合、物事を明らかにしたり、理解を深めたりするという意味になる。"],
+          ["be dissatisfied with ～", "～に不満を持っている", "satisfied（満足した）に否定の接頭辞 dis- が付いた表現。本文では、従来の綴り教育の方法に教師や親が不満を抱いていたことを表す。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2020年度 第1問）",
+        items: [
+          ["forager", "食料を採集する人、採食者", "狩猟採集社会において、自然界から食料を探し集めて生活する人を指す。本文では、調理技術を持たない人類の祖先を指している。"],
+          ["metabolic", "代謝の、代謝に関する", "metabolism（代謝）の形容詞。metabolic resources は「代謝に使われる資源」という意味。生物学・医学系の英文で重要。"],
+          ["self-restraint", "自制、自制心、自己抑制", "restraint（抑制）に self- が付いた語。感情や欲求を自分で抑えること。exercise self-restraint で「自制する」。"],
+          ["obligatory", "義務的な、必須の、避けられない", "oblige（義務を負わせる）から派生した形容詞。mandatory と同様に、しなければならないことを表す。"],
+          ["be baked into ～", "～に組み込まれている、～に深く根付いている", "本来は「焼き込まれている」という意味。本文では、調理が人間の生物学的性質に深く組み込まれていることを表している。比喩的な用法に注意。"],
+          ["outsourcing", "外部委託、外注", "outsource（業務を外部に委託する）の名詞形。本文では、家庭内で行っていた調理を企業に任せることを指す。ビジネス・経済系の文章でも頻出。"],
+          ["take a toll on ～", "～に悪影響を及ぼす、～を損なう", "toll は「犠牲・損失」という意味。take a toll on ～ で、時間をかけて健康や生活などに悪影響を与えることを表す。"],
+          ["undermine", "～を弱める、～を損なう、～をむしばむ", "表面からは見えにくい形で、基盤や信頼、制度などを徐々に弱体化させるニュアンスがある。社会問題や評論文で重要。"],
+          ["preponderance", "大部分、大多数、優勢", "あるものが他のものより数量・割合などで大きく上回っていること。本文の the preponderance of their meals は「食事の大部分」という意味。"],
+          ["from scratch", "最初から、何もないところから", "既存のものや準備されたものを使わず、一から作り上げること。cook from scratch で「材料から自分で料理する」。"],
+          ["denigrate", "～をけなす、～を見くびる、～の価値をおとしめる", "人や物事の評価を不当に低くすること。criticize よりも、価値を貶めるニュアンスが強い。"],
+          ["preside over ～", "～を主宰する、～を取り仕切る", "会議や儀式などを公式に取り仕切ること。本文では、男性が宗教的な儀式や行事を主宰していたという文脈で使われている。"],
+          ["parcel of ～", "～の一部、～を構成するもの", "parcel は「小包」という意味だけでなく、まとまりを持った一部分を表す。本文の a parcel of homemaking and child care は、家事や育児の一部という意味。"],
+          ["apprehend", "～を理解する、把握する", "単に知識として知るのではなく、物事の意味や性質を認識・理解すること。本文では、食べ物が視覚以外の感覚を通して認識されるという文脈で使われている。"],
+          ["hierarchy", "階層、序列、上下関係", "人や物事が上下の段階に分けられた構造を指す。hierarchy of senses は「感覚の序列」。学術・社会系の長文で重要。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（2023 大問II：犯罪分析とアルゴリズム）",
+        items: [
+          ["catch ~ in the act (熟)", "～を現行犯で捕まえる、現場を押さえる", "犯行や不正行為を行っているまさにその瞬間を取り押さえる場面で使われる慣用表現。"],
+          ["decoy (名)", "おとり、わな", "犯人や相手をおびき寄せるための「おとり」（警察のおとり捜査など）を指す。設問でも問われやすい語。"],
+          ["go undetected (熟)", "気づかれないままである、検知されない", "go + 過去分詞（否定接頭辞 un- 付き）で「～されないままになる」を表す定番構文（go unnoticed / go unreported と同類）。"],
+          ["ad hoc (形)", "その場限りの、臨時の、特定の目的のための", "体系的な仕組みではなく「場当たり的・個別対応的」な手法（ad hoc approach）を指す、学術・ビジネス・情報系長文の頻出語。"],
+          ["be enmeshed in ~ (熟)", "～に深く関わっている、～にどっぷり浸かっている／巻き込まれている", "mesh（網目）が語源で、データ・問題・複雑な状況と切り離せないほど密接に関与している様子を表す。"],
+          ["futility (名)", "無益さ、徒労、無駄であること", "努力や手法が効果を生まないこと（the futility of relying on ~）を指摘して、新しいアプローチの必要性を導く論理展開で頻出（形容詞 futile）。"],
+          ["query (名)", "（データベースへの）問い合わせ、検索クエリ、質問", "IT・データサイエンス分野でデータベースから条件に合う情報を抽出する操作（database queries）を指す必須語。"],
+          ["conversely (副)", "逆に、反対に", "直前の主張と対照的な性質・利点・欠点を並べる（人間とコンピュータの比較など）理系論説文の超頻出ディスコースマーカー。"],
+          ["proficient (形)", "熟達した、堪能な、得意な", "特定の技能や処理に長けていること（be proficient at/in ~）を表す。good at の硬い言い換え。"],
+          ["parse (動)", "（データ・情報・文を）解析する、構文解析する", "膨大なデータセットや文章を構造的に分解して読み解く（parse large sets of data）という情報系・言語学系の頻出動詞。"],
+          ["notoriously (副)", "悪名高く、周知のとおり（悪い意味で）", "解決の難しさや欠点がよく知られていること（notoriously difficult to solve「解決が極めて難しいことで知られる」）を強調する副詞。"],
+          ["perpetrator (名)", "犯人、加害者、実行犯", "犯罪・不正・攻撃を実行した当事者を指すフォーマルな語（criminal / offender の硬い言い換え）。"],
+          ["ransack (動)", "（家・部屋などを）くまなく荒らす、略奪する", "空き巣や侵入者が金品を探して室内を引っかき回す（ransack houses）描写で使われる。"],
+          ["complementary (形)", "相補的な、互いに補い合う", "2つの手法・段階・要素が互いの弱点を補って完全な機能を果たす（complementary stages）ことを表す理系重要語。complimentary（称賛の・無料の）との混同に注意。"],
+          ["proximity (名)", "近接、近さ", "空間的・時間的な距離の近さ（proximity in space and time）を論じる科学・地理・データ分析の定番語。"],
+          ["two-pronged (形)", "二本立ての、二方面からの", "課題に対して2つの異なるアプローチや段階を組み合わせて取り組む手法（two-pronged approach）を表す表現。"],
+          ["corpus (名)", "（データ・文献の）集積、コーパス、全集", "機械学習や言語研究で分析・学習の土台となる大規模なデータの集合（a corpus of historical data）を指す学術語。"],
+          ["stewardship (名)", "管理（責任）、統括、舵取り", "組織・データ・環境資源などを責任を持って長期的に守り管理する役割（under ~'s stewardship）を表す。"],
+          ["retrospective (形)", "遡及的な、過去を振り返る、後ろ向きの", "すでに起きた過去のデータをさかのぼって検証する研究・分析（retrospective analysis）を指す科学・統計分野の頻出語。"],
+          ["inform (動・発展義)", "（判断・調査・方針などに）指針を与える、影響を与えて方向づける", "ターゲット1900では「知らせる」だが、学術文では「データや知見が意思決定・捜査の土台になる（inform police investigations）」という重要発展義で頻出。"],
+          ["inference (名)", "推論、推測", "得られたデータや証拠から論理的に結論を導き出すこと（draw inferences）。動詞 infer の名詞形として理系・AI系長文で必須。"],
+          ["deterrence (名)", "抑止、抑止力", "犯罪・紛争・望ましくない行動を未然に思いとどまらせる効果（deterrence effect）。動詞 deter（思いとどまらせる）の名詞形。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（人間の記憶容量・サヴァン症候群）",
+        items: [
+          ["defy (動)", "～に反する、～を寄せつけない、～を無視する", "常識や論理・説明を超えていることを表す定番表現（defy logic「論理に反する」、defy explanation「説明がつかない」）。"],
+          ["feat (名)", "偉業、離れ業、功績", "並外れた知的能力や技術的達成を称えるときに使う（cognitive feats「驚異的な認知的離れ業」など）。"],
+          ["atypical (形)", "非典型的な、標準とは異なる", "typical（典型的な）の反意語。医学・心理学・生物学で、平均や標準から外れた症例や脳の働き（atypical brains）を指す。"],
+          ["commit ~ to memory (熟)", "～を暗記する、記憶に留める", "memorize の少し硬い書き換えとして学術・論説文で頻出。本文中でも複数回登場する重要表現。"],
+          ["arguably (副)", "ほぼ間違いなく、議論の余地はあるがおそらく～と言える", "筆者が断定を避けつつも強い主張や最上級の表現を述べるときに挟む、評論文・科学記事の超頻出副詞。"],
+          ["quantifiable (形)", "定量化できる、数値化できる", "抽象的な能力や現象を数値で測定・評価できるか論じる理系長文の必須語（動詞 quantify「定量化する」）。"],
+          ["physiology (名) / physiological (形)", "生理学、生理機能 ／ 生理学的な", "脳や身体の仕組みを生物学的な働き（physiological basis「生理学的基盤」）の観点から論じるときに頻出。psychology（心理学）との見間違いに注意。"],
+          ["metric (名)", "指標、尺度、測定基準", "性能・容量・成果を測るための具体的な基準（a useful metric）を指す、データサイエンス・理工系長文の定番語。"],
+          ["discrete (形)", "離散的な、個別の、別個の", "連続的（continuous）と対比して、互いに切り離された個別の要素や記憶（discrete memories）を表す理系重要語。discreet（思慮深い）との混同に注意。"],
+          ["exponential (形)", "指数関数的な、急激な", "データ量・記憶容量・成長率などが倍々ゲームのように急増する様子（exponential storage / growth）を表す理工系必須語。"],
+          ["take ~ with a pinch of salt (熟)", "～を割り引いて受け取る、うのみにしない", "推測値や比喩・主張に不確実性があるため、額面通りに信じすぎず慎重に受け止めるべきだと述べる慣用表現（a grain of salt とも言う）。"],
+          ["suffice to say (熟)", "要するに～と言えば十分だ、言うまでもなく～だ", "細かい計算や説明を省き、結論や要点だけを端的にまとめるときに文頭で使う硬い表現（動詞 suffice「十分である」）。"],
+          ["be endowed with ~ (熟)", "（才能・能力・資質などを）生まれつき授かっている、備えている", "特別な能力や特徴が先天的に備わっているか（endowed with super-memories）を論じる文脈で頻出。"],
+          ["cerebral (形)", "大脳の、脳の、知的な", "身体的な運動に対して頭脳・知性を使う活動（cerebral workouts「脳のトレーニング」）や脳神経の話題で使われる。"],
+          ["tried-and-true (形・熟)", "実績のある、確かな、定評のある", "長年の検証や実践を通じて効果が証明されている手法・戦略（tried-and-true strategies）を形容する表現。"],
+          ["myriad (形・名)", "無数の、非常に多くの", "countless の硬い言い換え。細部・要因・事例が膨大にあること（myriad, low-level details）を表す論説文の頻出語。"],
+          ["dysfunction (名)", "機能不全、機能障害", "脳の特定部位や臓器、あるいは組織・システムが正常に働かない状態を指す医学・科学長文の重要語。"],
+          ["inhibit (動)", "（活動・反応・成長などを）抑制する、妨げる", "神経活動・酵素反応・行動などを意図的または生理的に抑え込む（inhibit neural activity）ときに使う理系超頻出動詞。"],
+          ["scoff at ~ (熟)", "～をあざ笑う、～を一蹴する", "新しい仮説や大胆な主張に対して、他の科学者や世間が懐疑的・冷笑的な態度をとる場面（scoffed at ~'s claims）で使われる。"],
+          ["preliminary (形)", "予備の、暫定的な、初期段階の", "本格的な結論が出る前の初期の研究・実験結果（preliminary work / results）を表す科学論文の定番語。"],
+          ["intrinsic (形)", "本質的な、固有の、内在的な", "外部要因（extrinsic）ではなく、その対象自体にもともと備わっている性質や限界（intrinsic limitation）を論じるときに頻出。"],
+          ["overarching (形)", "包括的な、全体を貫く", "個々の細部（details）と対比して、全体を大きくまとめる枠組み・概念・目標（overarching concepts）を指す学術語。"],
+          ["invoke (動)", "（比喩・根拠・規則などを）引き合いに出す、援用する", "説明をわかりやすくするために身近な例えや理論を持ち出す（invoking the familiar computer analogy）ときに使う硬い動詞。"]
+        ]
+      },
+      {
+        name: "【東工大英語】単語・熟語（John Snow：疫学と麻酔）",
+        items: [
+          ["be synonymous with ~ (熟)", "～と同義である、～の代名詞である", "歴史的人物や概念が、ある分野の象徴・代名詞として語られる導入文でよく使われる。"],
+          ["meticulous (形)", "細心の注意を払う、綿密な、几帳面な", "科学実験・データ収集・分析手法の緻密さを評価するときに頻出（meticulous data collection など）。"],
+          ["clinical (形)", "臨床の、臨床的な", "基礎研究（research）と対比して、実際の患者を診る医療現場（clinical practice / clinical trial）を指す理系・医学長文の必須語。"],
+          ["underscore (動)", "～を強調する、～の重要性を際立たせる", "実験結果や事例が「ある事実の重要性を浮き彫りにした」と述べる学術論文の定番動詞（highlight / emphasize の硬い言い換え）。"],
+          ["delve into ~ (熟)", "～を徹底的に調べる、深く掘り下げる", "論文や記事の導入で「これから特定のテーマや業績を詳しく探究する」と宣言するときに使われる。"],
+          ["excruciating (形)", "耐え難いほど激しい、悶絶するような", "身体的な激痛や極めて過酷な苦痛（excruciating pain / experience）を描写するときに使う。"],
+          ["at the forefront of ~ (熟)", "～の最前線に立って", "技術革新や学術的変革を先導する研究者・企業を表す表現。"],
+          ["administration (名・発展義)", "（薬などの）投与、施用", "ターゲット1900では「管理・政権」だが、医学・薬学の文脈では「薬を患者に投与すること（動詞 administer）」を指す重要多義語。"],
+          ["potency (名)", "（薬などの）効力、強力さ", "薬剤・化学物質の作用の強さや有効性を論じる科学文脈で使われる。"],
+          ["onset (名)", "（症状・作用などの）発症、開始、発現", "病気の発症や薬効が現れ始めるタイミング（rapid onset「速やかな作用発現」など）を指す。"],
+          ["multifaceted (形)", "多面的な、多角的な", "問題・影響・業績などが単一ではなく複数の側面を持つことを表す論説文の頻出語。"],
+          ["seminal (形)", "画期的な、後世に大きな影響を与える", "分野の土台を築いた重要論文や名著（seminal work / seminal paper）を形容する学術表現。"],
+          ["cornerstone (名)", "礎（いしずえ）、基盤、要", "学問や制度の土台となる原理・業績を表す比喩表現（become a cornerstone in ~）。"],
+          ["alleviate (動)", "（苦痛・不安・疑念などを）和らげる、軽減する", "痛みだけでなく、世間の懐疑心（skepticism）や社会問題の深刻さを和らげる文脈でも広く使われる。"],
+          ["rigorous (形) / rigor (名)", "厳格な、厳密な ／ 厳密さ", "科学的な検証・仮説検定・思考の妥当性を示す定番語（rigorous scientific inquiry / scientific rigor）。"],
+          ["efficacy (名)", "（薬や手法の）有効性、効能", "特に医療・ワクチン・治療法が狙い通りの効果を発揮するかを安全性（safety）と並べて論じるときに頻出。"],
+          ["spatial (形)", "空間の、空間的な", "地図上での分布や位置データに基づく分析（spatial analysis / spatial data）を扱う理工・データサイエンス系長文の必須語。"],
+          ["empirical (形)", "経験に基づく、実証的な", "単なる理論や推測ではなく、観察・実験データに裏打ちされた証拠（empirical evidence）を指す科学英語の超重要語。"],
+          ["compelling (形)", "説得力のある、人を強く惹きつける", "仮説を裏づける強力な根拠（compelling evidence / argument）を表すときに頻出。"],
+          ["incidence (名)", "（病気・事象の）発生率、発生頻度", "疫学・統計の文脈で特定の疾患や事故が起きる割合を表す（incident「出来事」との混同に注意）。"],
+          ["culminate in ~ (熟)", "～という結果に達する、～で頂点に達する", "一連の調査や取り組みが最終的にある決定的な出来事・成果へと結びついた経緯をまとめるときに使う。"],
+          ["mitigate (動)", "（リスク・脅威・悪影響などを）緩和する、軽減する", "公衆衛生上の脅威や気候変動・災害リスクを抑える（mitigate threats / risks）という科学・社会系長文の頻出動詞。"],
+          ["robust (形)", "頑強な、しっかりした、揺るぎない", "証拠・データ・システム・モデルが欠陥に強く信頼性が高いこと（robust empirical evidence）を表す理系頻出語。"],
+          ["quantitative (形) / qualitative (形)", "定量的な（数値で測れる）／ 定性的な（性質・特徴の）", "統計データ（quantitative）と聞き取り調査など（qualitative）を対比・併用する研究手法の説明で必須のペア。"],
+          ["interdisciplinary (形)", "学際的な、複数分野にまたがる", "複雑な課題を解決するために異なる専門領域の研究者や実務家が協力する（interdisciplinary collaboration）文脈で頻出。"]
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. アプリ状態管理 & 永続化 (localStorage try/catch ラップ)
+    // =========================================================================
+    const STORAGE_KEY_REVIEW = 'tokodai_vocab_review_v1';
+    const STORAGE_KEY_CUSTOM = 'tokodai_vocab_custom_lists_v1';
+    const STORAGE_KEY_STUDY_TIME = 'tokodai_vocab_study_time_v1';
+    const STORAGE_KEY_GEMINI_KEY = 'tokodai_vocab_gemini_key_v1';
+    const STORAGE_KEY_GEMINI_MODEL = 'tokodai_vocab_gemini_model_v1';
+
+    const state = {
+      activeTab: 'normal', // 'normal' | 'review' | 'add'
+      view: 'tab',         // 'tab' | 'quiz' | 'result'
+      customLists: [],     // [{ id, name, items: [[word, meaning, note], ...] }]
+      vocabPool: [],       // flattened [{ id, list, word, meaning, note, isCustom }]
+      reviewMap: {},       // { [vocabKey]: { key, word, meaning, note, list, wrongCount, updatedAt } }
+      studyTimeByDate: {}, // { 'YYYY-MM-DD': totalSeconds }
+      timer: {
+        intervalId: null,
+        lastTickAt: null,
+        sessionSeconds: 0,
+        unsavedSeconds: 0,
+        resetConfirmUntil: 0
+      },
+      normalSettings: {
+        list: 'all',
+        count: '10',
+        hideChoices: false
+      },
+      reviewSettings: {
+        order: 'mistakes', // 'mistakes' | 'random'
+        count: '10',
+        removeOnCorrect: true,
+        hideChoices: false
+      },
+      quiz: null,          // active quiz session object
+      lastSessionConfig: null,
+      parsedAddItems: [],
+      geminiApiKey: '',
+      geminiModel: 'gemini-3.8-flash',
+      photoImages: [],       // [{ id, base64, mimeType, previewUrl }]
+      photoExtractedItems: [], // [{ word, meaning, note, selected }]
+      isExtractingPhoto: false
+    };
+
+    function normalizeKey(word) {
+      return String(word || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function loadPersistedData() {
+      try {
+        const rawReview = localStorage.getItem(STORAGE_KEY_REVIEW);
+        if (rawReview) {
+          const parsed = JSON.parse(rawReview);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            state.reviewMap = parsed;
+          }
+        }
+      } catch (e) {
+        // sandboxed storage unavailable
+      }
+      try {
+        const rawCustom = localStorage.getItem(STORAGE_KEY_CUSTOM);
+        if (rawCustom) {
+          const parsed = JSON.parse(rawCustom);
+          if (Array.isArray(parsed)) {
+            state.customLists = parsed;
+          }
+        }
+      } catch (e) {
+        // sandboxed storage unavailable
+      }
+      try {
+        const rawTime = localStorage.getItem(STORAGE_KEY_STUDY_TIME);
+        if (rawTime) {
+          const parsed = JSON.parse(rawTime);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            state.studyTimeByDate = parsed;
+          }
+        }
+      } catch (e) {
+        // sandboxed storage unavailable
+      }
+      try {
+        const savedKey = localStorage.getItem(STORAGE_KEY_GEMINI_KEY);
+        if (savedKey) state.geminiApiKey = savedKey.trim();
+        const savedModel = localStorage.getItem(STORAGE_KEY_GEMINI_MODEL);
+        if (savedModel) state.geminiModel = savedModel.trim();
+      } catch (e) {
+        // sandboxed storage unavailable
+      }
+    }
+
+    function saveReviewData() {
+      try {
+        localStorage.setItem(STORAGE_KEY_REVIEW, JSON.stringify(state.reviewMap));
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+
+    function saveCustomLists() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(state.customLists));
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+
+    function saveStudyTimeData() {
+      try {
+        localStorage.setItem(STORAGE_KEY_STUDY_TIME, JSON.stringify(state.studyTimeByDate));
+      } catch (e) {
+        // ignore storage errors
+      }
+    }
+
+    function getLocalDateKey(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDurationJa(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) return `${h}時間${m}分`;
+      if (m > 0) return `${m}分${s}秒`;
+      return `${s}秒`;
+    }
+
+    function formatClock(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const todaySec = state.studyTimeByDate[getLocalDateKey()] || 0;
+      const badgeEl = document.getElementById('header-today-time-badge');
+      if (badgeEl) {
+        badgeEl.textContent = `今日 ${formatDurationJa(todaySec)}`;
+      }
+      const quizTimerEl = document.getElementById('quiz-session-timer');
+      if (quizTimerEl && state.quiz) {
+        quizTimerEl.textContent = `今回 ${formatClock(state.timer.sessionSeconds)}`;
+      }
+    }
+
+    function flushStudyTimer(forceSave = false) {
+      if (state.timer.lastTickAt && state.view === 'quiz' && state.quiz && !document.hidden) {
+        const now = Date.now();
+        const deltaSec = Math.floor((now - state.timer.lastTickAt) / 1000);
+        if (deltaSec > 0) {
+          // 1回の計測差分が極端に大きい場合（スリープ復帰など）は上限を設けて水増しを防ぐ
+          const clamped = Math.min(deltaSec, 60);
+          const todayKey = getLocalDateKey();
+          state.studyTimeByDate[todayKey] = (state.studyTimeByDate[todayKey] || 0) + clamped;
+          state.timer.sessionSeconds += clamped;
+          state.timer.unsavedSeconds += clamped;
+          state.timer.lastTickAt += deltaSec * 1000;
+          updateTimerUI();
+        }
+      }
+      if ((forceSave && state.timer.unsavedSeconds > 0) || state.timer.unsavedSeconds >= 5) {
+        state.timer.unsavedSeconds = 0;
+        saveStudyTimeData();
+      }
+    }
+
+    function startStudyTimer() {
+      stopStudyTimer(false);
+      state.timer.lastTickAt = document.hidden ? null : Date.now();
+      state.timer.intervalId = setInterval(() => {
+        flushStudyTimer(false);
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function stopStudyTimer(shouldFlush = true) {
+      if (shouldFlush) {
+        flushStudyTimer(true);
+      }
+      if (state.timer.intervalId) {
+        clearInterval(state.timer.intervalId);
+        state.timer.intervalId = null;
+      }
+      state.timer.lastTickAt = null;
+    }
+
+    function rebuildVocabPool() {
+      const pool = [];
+      let idx = 1;
+      for (const listObj of INITIAL_KEEP_LISTS) {
+        for (const [word, meaning, note] of listObj.items) {
+          pool.push({
+            id: `k_${idx++}`,
+            key: normalizeKey(word),
+            list: listObj.name,
+            word,
+            meaning,
+            note: note || '',
+            isCustom: false
+          });
+        }
+      }
+      for (const listObj of state.customLists) {
+        for (const [word, meaning, note] of listObj.items) {
+          pool.push({
+            id: `c_${idx++}`,
+            key: normalizeKey(word),
+            list: listObj.name,
+            word,
+            meaning,
+            note: note || '',
+            isCustom: true
+          });
+        }
+      }
+      state.vocabPool = pool;
+    }
+
+    function getAllListsMeta() {
+      const lists = [];
+      for (const l of INITIAL_KEEP_LISTS) {
+        lists.push({ name: l.name, count: l.items.length, isCustom: false });
+      }
+      for (const l of state.customLists) {
+        lists.push({ id: l.id, name: l.name, count: l.items.length, isCustom: true });
+      }
+      return lists;
+    }
+
+    // =========================================================================
+    // 3. Toast & 音声読み上げ (Web Speech API en-US)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClass = type === 'success'
+        ? 'bg-emerald-700 text-white'
+        : type === 'error'
+          ? 'bg-rose-700 text-white'
+          : 'bg-slate-900 text-white';
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold fade-in ${colorClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2600);
+    }
+
+    function cleanWordForSpeech(word) {
+      let text = String(word || '');
+      // 品詞などの日本語括弧を除去
+      text = text.replace(/[（(][^）)]*[\u3040-\u30ff\u4e00-\u9faf][^）)]*[）)]/g, ' ');
+      // プレースホルダーや記号を自然に整形
+      text = text.replace(/[~～…]+/g, ' ');
+      text = text.replace(/\.\.\./g, ' ');
+      text = text.replace(/\s*\/\s*/g, ', ');
+      text = text.replace(/\s+/g, ' ').trim();
+      return text || word;
+    }
+
+    function speakWord(word) {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        showToast('このブラウザは音声読み上げ（Web Speech API）に対応していません。', 'error');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(cleanWordForSpeech(word));
+        utter.lang = 'en-US';
+        utter.rate = 0.95;
+        const voices = window.speechSynthesis.getVoices();
+        const enVoice = voices.find(v => v.lang === 'en-US') || voices.find(v => v.lang && v.lang.startsWith('en'));
+        if (enVoice) utter.voice = enVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('音声の再生に失敗しました。', 'error');
+      }
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return fallbackCopy(text);
+    }
+
+    function fallbackCopy(text) {
+      return new Promise((resolve, reject) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) resolve();
+          else reject(new Error('copy failed'));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 4. Keep テキスト / 復習メモ パーサー
+    // =========================================================================
+    function parseKeepVocabText(raw) {
+      const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+      const results = [];
+      let current = null;
+
+      function pushCurrent() {
+        if (current && current.word && current.meaning) {
+          results.push({
+            word: current.word.trim(),
+            meaning: current.meaning.trim(),
+            note: (current.note || '').trim(),
+            wrongCount: current.wrongCount || 1,
+            reviewCorrectCount: current.reviewCorrectCount || 0
+          });
+        }
+        current = null;
+      }
+
+      for (let rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        // 見出し行をスキップ（例: **9. 2015年度 第1問（11語）**）
+        if (/^(\*\*|#)?\s*\d+\\?\.\s*.*（\d+語）/.test(line) || /^第\d+回/.test(line) || /^【.*】/.test(line)) {
+          continue;
+        }
+
+        // 意味行
+        const meaningMatch = line.match(/^(?:\*\*)?(?:意味|訳)(?:\*\*)?\s*[:：]\s*(.+)$/);
+        if (meaningMatch && current) {
+          current.meaning = meaningMatch[1].trim();
+          continue;
+        }
+
+        // 説明・文脈行
+        const noteMatch = line.match(/^(?:\*\*)?(?:説明|文脈|解説)(?:\*\*)?\s*[:：]\s*(.+)$/);
+        if (noteMatch && current) {
+          current.note = current.note ? `${current.note} ${noteMatch[1].trim()}` : noteMatch[1].trim();
+          continue;
+        }
+
+        // 復習リスト形式: - **word**（×2回）：意味｜説明  または  word：意味 [×2]
+        const reviewLineMatch = line.match(/^(?:[-・*]\s*)?(?:\*\*)?([^：:\n]+?)(?:\*\*)?\s*(?:[（(][×xX](\d+)回?[）)])?\s*[：:]\s*(.+)$/);
+        if (reviewLineMatch) {
+          const left = reviewLineMatch[1].replace(/^\d+\\?\.\s*/, '').replace(/\*\*/g, '').trim();
+          // 日本語のみの見出しキーは除外
+          if (/^[A-Za-z]/.test(left)) {
+            pushCurrent();
+            let right = reviewLineMatch[3].trim();
+            let wrongCount = reviewLineMatch[2] ? parseInt(reviewLineMatch[2], 10) : 1;
+
+            // 末尾の [×2] や [×2 / 復習1/2] を抽出
+            let reviewCorrectCount = 0;
+            const countTrail = right.match(/\s*[\[（(][×xX](\d+)回?(?:\s*\/\s*復習(\d+)\/2)?[\]）)]\s*$/);
+            if (countTrail) {
+              wrongCount = parseInt(countTrail[1], 10) || 1;
+              reviewCorrectCount = countTrail[2] ? (parseInt(countTrail[2], 10) || 0) : 0;
+              right = right.slice(0, countTrail.index).trim();
+            }
+
+            // 「｜」で解説が区切られている場合
+            let meaning = right;
+            let note = '';
+            const pipeIdx = right.indexOf('｜');
+            if (pipeIdx !== -1) {
+              meaning = right.slice(0, pipeIdx).trim();
+              note = right.slice(pipeIdx + 1).trim();
+            }
+
+            current = { word: left, meaning, note, wrongCount, reviewCorrectCount };
+            continue;
+          }
+        }
+
+        // 番号付き見出し行: **1. finality** / 1. finality (名)
+        const numberedWordMatch = line.match(/^(?:\*\*)?\d+\\?\.\s*([A-Za-z].+?)(?:\*\*)?$/);
+        if (numberedWordMatch) {
+          pushCurrent();
+          current = {
+            word: numberedWordMatch[1].replace(/\*\*/g, '').trim(),
+            meaning: '',
+            note: '',
+            wrongCount: 1
+          };
+          continue;
+        }
+      }
+
+      pushCurrent();
+      return results;
+    }
+
+    function formatReviewForKeep() {
+      const entries = Object.values(state.reviewMap).sort((a, b) => (b.wrongCount || 1) - (a.wrongCount || 1));
+      if (entries.length === 0) return '';
+      const lines = ['【復習用英単語リスト】'];
+      for (const item of entries) {
+        const notePart = item.note ? `｜${item.note.replace(/\n/g, ' ')}` : '';
+        const rc = item.reviewCorrectCount || 0;
+        const progressPart = rc > 0 ? ` / 復習${rc}/2` : '';
+        lines.push(`${item.word}：${item.meaning}${notePart} [×${item.wrongCount || 1}${progressPart}]`);
+      }
+      return lines.join('\n');
+    }
+
+    // =========================================================================
+    // 5. UI 描画
+    // =========================================================================
+    function updateHeaderBadges() {
+      const total = state.vocabPool.length;
+      const reviewCount = Object.keys(state.reviewMap).length;
+      document.getElementById('header-total-badge').textContent = `全 ${total} 語`;
+      document.getElementById('header-review-badge').textContent = `復習 ${reviewCount} 語`;
+      document.getElementById('tab-review-count').textContent = String(reviewCount);
+      updateTimerUI();
+    }
+
+    function renderStudyTimeCard() {
+      const todayKey = getLocalDateKey();
+      const entries = Object.entries(state.studyTimeByDate)
+        .filter(([, sec]) => Number(sec) > 0)
+        .sort((a, b) => b[0].localeCompare(a[0]));
+
+      const todaySec = state.studyTimeByDate[todayKey] || 0;
+      const totalSec = entries.reduce((sum, [, sec]) => sum + (Number(sec) || 0), 0);
+
+      document.getElementById('study-today-total').textContent = formatDurationJa(todaySec);
+      document.getElementById('study-all-total').textContent = formatDurationJa(totalSec);
+      document.getElementById('study-days-count').textContent = `${entries.length}日`;
+
+      const listEl = document.getElementById('study-history-list');
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div class="py-4 text-center text-xs text-slate-400">まだ学習時間の記録がありません。テストを始めると自動で記録されます。</div>`;
+        return;
+      }
+
+      const maxSec = Math.max(...entries.map(([, sec]) => Number(sec) || 0), 1);
+      listEl.innerHTML = entries.map(([dateStr, sec]) => {
+        const pct = Math.max(4, Math.round(((Number(sec) || 0) / maxSec) * 100));
+        const isToday = dateStr === todayKey;
+        return `
+          <div class="flex items-center gap-3 text-xs">
+            <div class="w-28 shrink-0 font-semibold ${isToday ? 'text-emerald-700' : 'text-slate-600'} flex items-center gap-1.5">
+              <span>${escapeHtml(dateStr)}</span>
+              ${isToday ? '<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">今日</span>' : ''}
+            </div>
+            <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${isToday ? 'bg-emerald-500' : 'bg-indigo-400'} rounded-full" style="width: ${pct}%"></div>
+            </div>
+            <div class="w-20 text-right font-bold text-slate-700 tabular-nums shrink-0">${formatDurationJa(sec)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderNormalTab() {
+      const lists = getAllListsMeta();
+      const select = document.getElementById('normal-list-select');
+      const prevVal = state.normalSettings.list;
+
+      let optionsHtml = `<option value="all">全リストからランダム（${state.vocabPool.length}語）</option>`;
+      for (const l of lists) {
+        const tag = l.isCustom ? ' [追加]' : '';
+        optionsHtml += `<option value="${escapeHtml(l.name)}">${escapeHtml(l.name)}${tag}（${l.count}語）</option>`;
+      }
+      select.innerHTML = optionsHtml;
+
+      const exists = prevVal === 'all' || lists.some(l => l.name === prevVal);
+      state.normalSettings.list = exists ? prevVal : 'all';
+      select.value = state.normalSettings.list;
+
+      document.getElementById('normal-hide-choices').checked = state.normalSettings.hideChoices;
+
+      // 出題数ボタンのスタイル
+      document.querySelectorAll('.normal-count-btn').forEach(btn => {
+        const active = btn.dataset.count === state.normalSettings.count;
+        btn.classList.toggle('pill-active', active);
+        btn.classList.toggle('pill-inactive', !active);
+      });
+
+      // 対象語数ヒント
+      const targetPool = getPoolForList(state.normalSettings.list);
+      const plannedCount = state.normalSettings.count === 'all'
+        ? targetPool.length
+        : Math.min(parseInt(state.normalSettings.count, 10), targetPool.length);
+      document.getElementById('normal-summary-hint').textContent =
+        `対象：${targetPool.length}語中 ${plannedCount}問を出題`;
+
+      renderStudyTimeCard();
+
+      // 収録リスト一覧カード
+      document.getElementById('loaded-lists-summary').textContent = `${lists.length} リスト・合計 ${state.vocabPool.length} 語`;
+      const grid = document.getElementById('loaded-lists-grid');
+      grid.innerHTML = lists.map(l => `
+        <button type="button" data-pick-list="${escapeHtml(l.name)}"
+          class="text-left px-3 py-2 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-700 truncate">${escapeHtml(l.name)}${l.isCustom ? ' <span class="text-indigo-600 font-bold">[追加]</span>' : ''}</span>
+          <span class="text-xs font-bold text-slate-500 shrink-0">${l.count}語</span>
+        </button>
+      `).join('');
+    }
+
+    function renderReviewTab() {
+      const entries = Object.values(state.reviewMap);
+      const count = entries.length;
+      document.getElementById('review-status-pill').textContent = `現在の復習対象：${count} 語`;
+
+      document.querySelectorAll('.review-order-btn').forEach(btn => {
+        const active = btn.dataset.order === state.reviewSettings.order;
+        btn.classList.toggle('pill-active', active);
+        btn.classList.toggle('pill-inactive', !active);
+      });
+
+      document.querySelectorAll('.review-count-btn').forEach(btn => {
+        const active = btn.dataset.count === state.reviewSettings.count;
+        btn.classList.toggle('pill-active', active);
+        btn.classList.toggle('pill-inactive', !active);
+      });
+
+      document.getElementById('review-remove-on-correct').checked = state.reviewSettings.removeOnCorrect;
+      document.getElementById('review-hide-choices').checked = state.reviewSettings.hideChoices;
+
+      const startBtn = document.getElementById('start-review-btn');
+      const hint = document.getElementById('review-empty-hint');
+      const clearBtn = document.getElementById('clear-review-btn');
+      const listContainer = document.getElementById('review-list-container');
+
+      if (count === 0) {
+        startBtn.disabled = true;
+        hint.textContent = '復習対象の単語がまだありません。通常テストで間違えるか、下の復元欄から読み込んでください。';
+        clearBtn.classList.add('hidden');
+        listContainer.innerHTML = `
+          <div class="py-8 text-center text-sm text-slate-400">
+            復習リストは空です（Google Keep に「復習用英単語リスト」メモはまだ見つかりませんでした）。
+          </div>`;
+        return;
+      }
+
+      startBtn.disabled = false;
+      const planned = state.reviewSettings.count === 'all'
+        ? count
+        : Math.min(parseInt(state.reviewSettings.count, 10), count);
+      hint.textContent = `復習対象 ${count}語中 ${planned}問を出題します。`;
+      clearBtn.classList.remove('hidden');
+
+      const sorted = [...entries].sort((a, b) => (b.wrongCount || 1) - (a.wrongCount || 1));
+      listContainer.innerHTML = sorted.map(item => {
+        const rc = item.reviewCorrectCount || 0;
+        const progressBadge = rc > 0
+          ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">復習 ${rc}/2</span>`
+          : '';
+        return `
+        <div class="py-3 flex items-start justify-between gap-3">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-slate-900 text-sm">${escapeHtml(item.word)}</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">×${item.wrongCount || 1}</span>
+              ${progressBadge}
+              <button type="button" data-speak="${escapeHtml(item.word)}" title="発音を再生"
+                class="text-indigo-600 hover:text-indigo-800 p-0.5 rounded">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z"/></svg>
+              </button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(item.meaning)}</p>
+            ${item.note ? `<p class="text-xs text-slate-500 line-clamp-2">${escapeHtml(item.note)}</p>` : ''}
+          </div>
+          <button type="button" data-remove-review="${escapeHtml(item.key)}"
+            class="shrink-0 text-xs font-semibold text-slate-400 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+            削除
+          </button>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function renderPhotoAddSection() {
+      const hasKey = Boolean(state.geminiApiKey);
+      const badge = document.getElementById('gemini-key-status-badge');
+      const keyInput = document.getElementById('gemini-api-key-input');
+      const clearKeyBtn = document.getElementById('clear-gemini-key-btn');
+      const modelSelect = document.getElementById('gemini-model-select');
+
+      if (hasKey) {
+        badge.textContent = 'APIキー設定済み';
+        badge.className = 'self-start px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 shrink-0';
+        keyInput.value = state.geminiApiKey;
+        clearKeyBtn.classList.remove('hidden');
+      } else {
+        badge.textContent = 'APIキー未設定';
+        badge.className = 'self-start px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 shrink-0';
+        clearKeyBtn.classList.add('hidden');
+      }
+
+      if (modelSelect && state.geminiModel) {
+        modelSelect.value = state.geminiModel;
+      }
+
+      const thumbsGrid = document.getElementById('photo-thumbs-grid');
+      if (state.photoImages.length === 0) {
+        thumbsGrid.classList.add('hidden');
+        thumbsGrid.innerHTML = '';
+      } else {
+        thumbsGrid.classList.remove('hidden');
+        thumbsGrid.innerHTML = state.photoImages.map(img => `
+          <div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[4/3]">
+            <img src="${img.previewUrl}" alt="選択した英文写真" class="w-full h-full object-cover" />
+            <button type="button" data-remove-photo="${escapeHtml(img.id)}" title="この写真を削除"
+              class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center">
+              ✕
+            </button>
+          </div>
+        `).join('');
+      }
+
+      const extractBtn = document.getElementById('extract-photo-btn');
+      const extractLabel = document.getElementById('extract-photo-btn-label');
+      extractBtn.disabled = state.isExtractingPhoto || state.photoImages.length === 0;
+      extractLabel.textContent = state.isExtractingPhoto
+        ? 'AIが英文を解析・単語抽出中...'
+        : '写真から重要単語を抽出する';
+
+      const resultBox = document.getElementById('photo-result-box');
+      const resultList = document.getElementById('photo-result-list');
+      if (state.photoExtractedItems.length === 0) {
+        resultBox.classList.add('hidden');
+      } else {
+        resultBox.classList.remove('hidden');
+        const selectedCount = state.photoExtractedItems.filter(x => x.selected).length;
+        document.getElementById('photo-result-title').textContent =
+          `抽出された単語（${selectedCount} / ${state.photoExtractedItems.length} 語を選択中）`;
+        resultList.innerHTML = state.photoExtractedItems.map((item, idx) => `
+          <label class="flex items-start gap-3 bg-white rounded-xl border ${item.selected ? 'border-indigo-200' : 'border-slate-200 opacity-60'} p-3 cursor-pointer">
+            <input type="checkbox" data-photo-item-idx="${idx}" ${item.selected ? 'checked' : ''}
+              class="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="font-bold text-slate-900 text-sm">${idx + 1}. ${escapeHtml(item.word)}</div>
+              <div class="text-xs sm:text-sm font-semibold text-indigo-700">${escapeHtml(item.meaning)}</div>
+              ${item.note ? `<div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.note)}</div>` : ''}
+            </div>
+          </label>
+        `).join('');
+      }
+    }
+
+    function renderAddTab() {
+      renderPhotoAddSection();
+      const card = document.getElementById('custom-lists-card');
+      const container = document.getElementById('custom-lists-container');
+      if (state.customLists.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      container.innerHTML = state.customLists.map(l => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(l.name)}</p>
+            <p class="text-xs text-slate-500">${l.items.length} 語</p>
+          </div>
+          <button type="button" data-delete-custom="${escapeHtml(l.id)}"
+            class="text-xs font-semibold text-rose-600 hover:text-rose-800 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition">
+            リストを削除
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function switchView(viewName, tabName) {
+      state.view = viewName;
+      if (tabName) state.activeTab = tabName;
+
+      document.getElementById('view-normal').classList.toggle('hidden', !(viewName === 'tab' && state.activeTab === 'normal'));
+      document.getElementById('view-review').classList.toggle('hidden', !(viewName === 'tab' && state.activeTab === 'review'));
+      document.getElementById('view-add').classList.toggle('hidden', !(viewName === 'tab' && state.activeTab === 'add'));
+      document.getElementById('view-quiz').classList.toggle('hidden', viewName !== 'quiz');
+      document.getElementById('view-result').classList.toggle('hidden', viewName !== 'result');
+
+      // タブのアクティブ表示
+      document.querySelectorAll('#main-tabs .tab-btn').forEach(btn => {
+        const isActive = viewName === 'tab' && btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('border-indigo-600', isActive);
+        btn.classList.toggle('text-indigo-600', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+
+      updateHeaderBadges();
+      if (viewName === 'tab') {
+        if (state.activeTab === 'normal') renderNormalTab();
+        if (state.activeTab === 'review') renderReviewTab();
+        if (state.activeTab === 'add') renderAddTab();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 6. クイズロジック
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getPoolForList(listName) {
+      if (listName === 'all') return [...state.vocabPool];
+      return state.vocabPool.filter(w => w.list === listName);
+    }
+
+    function buildChoicesForWord(targetWord) {
+      const correctMeaning = targetWord.meaning;
+      const candidatePool = state.vocabPool.filter(w => w.meaning && w.meaning !== correctMeaning);
+      const shuffled = shuffleArray(candidatePool);
+      const distractors = [];
+      const seen = new Set([correctMeaning]);
+      for (const item of shuffled) {
+        if (!seen.has(item.meaning)) {
+          seen.add(item.meaning);
+          distractors.push(item.meaning);
+          if (distractors.length === 3) break;
+        }
+      }
+      const four = shuffleArray([
+        { text: correctMeaning, isCorrect: true, isDontKnow: false },
+        ...distractors.map(t => ({ text: t, isCorrect: false, isDontKnow: false }))
+      ]);
+      // 5番目に固定で「分からない」
+      four.push({ text: '分からない', isCorrect: false, isDontKnow: true });
+      return four;
+    }
+
+    function startQuiz(config) {
+      // config: { mode: 'normal'|'review'|'retry-wrong', items: [...], hideChoices, removeOnCorrect, label }
+      if (!config.items || config.items.length === 0) {
+        showToast('出題できる単語がありません。', 'error');
+        return;
+      }
+
+      const questions = config.items.map(item => ({
+        item,
+        choices: buildChoicesForWord(item),
+        answered: false,
+        selectedIndex: null,
+        isCorrect: false,
+        isDontKnow: false,
+        reviewActionMsg: ''
+      }));
+
+      state.lastSessionConfig = config;
+      state.quiz = {
+        mode: config.mode,
+        label: config.label,
+        hideChoices: Boolean(config.hideChoices),
+        removeOnCorrect: Boolean(config.removeOnCorrect),
+        questions,
+        currentIndex: 0,
+        choicesRevealed: !config.hideChoices
+      };
+
+      state.timer.sessionSeconds = 0;
+      state.timer.unsavedSeconds = 0;
+      switchView('quiz');
+      startStudyTimer();
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const qSession = state.quiz;
+      if (!qSession) return;
+      const q = qSession.questions[qSession.currentIndex];
+      const total = qSession.questions.length;
+      const num = qSession.currentIndex + 1;
+
+      const modeBadge = document.getElementById('quiz-mode-badge');
+      modeBadge.textContent = qSession.label;
+      modeBadge.className = qSession.mode === 'normal'
+        ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 shrink-0'
+        : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700 shrink-0';
+
+      document.getElementById('quiz-progress-text').textContent = `第 ${num} / ${total} 問`;
+      document.getElementById('quiz-progress-bar').style.width = `${Math.round((num / total) * 100)}%`;
+
+      document.getElementById('quiz-source-list').textContent = q.item.list || '単語リスト';
+      const existingReview = state.reviewMap[q.item.key];
+      const wrongBadge = document.getElementById('quiz-wrong-badge');
+      if (existingReview) {
+        const rc = existingReview.reviewCorrectCount || 0;
+        wrongBadge.textContent = `復習リスト登録中（過去ミス ×${existingReview.wrongCount || 1}・復習 ${rc}/2）`;
+        wrongBadge.classList.remove('hidden');
+      } else {
+        wrongBadge.classList.add('hidden');
+      }
+
+      document.getElementById('quiz-word').textContent = q.item.word;
+
+      const revealArea = document.getElementById('quiz-reveal-area');
+      const choicesArea = document.getElementById('quiz-choices-area');
+      const feedbackBox = document.getElementById('quiz-feedback');
+
+      if (!qSession.choicesRevealed && !q.answered) {
+        revealArea.classList.remove('hidden');
+        choicesArea.classList.add('hidden');
+      } else {
+        revealArea.classList.add('hidden');
+        choicesArea.classList.remove('hidden');
+      }
+
+      choicesArea.innerHTML = q.choices.map((ch, idx) => {
+        let btnStyle = 'bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800';
+        if (ch.isDontKnow && !q.answered) {
+          btnStyle = 'bg-slate-50 border-slate-200 hover:border-amber-400 hover:bg-amber-50/60 text-slate-600';
+        }
+        if (q.answered) {
+          if (ch.isCorrect) {
+            btnStyle = 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-1 ring-emerald-500';
+          } else if (idx === q.selectedIndex) {
+            btnStyle = ch.isDontKnow
+              ? 'bg-amber-50 border-amber-400 text-amber-900'
+              : 'bg-rose-50 border-rose-400 text-rose-900';
+          } else {
+            btnStyle = 'bg-slate-50/60 border-slate-200 text-slate-400 opacity-75';
+          }
+        }
+        return `
+          <button type="button" data-choice-idx="${idx}" ${q.answered ? 'disabled' : ''}
+            class="choice-btn w-full text-left px-4 py-3.5 rounded-xl border-2 flex items-center gap-3 ${btnStyle}">
+            <span class="keycap shrink-0">${idx + 1}</span>
+            <span class="text-sm sm:text-base font-semibold leading-snug">${escapeHtml(ch.text)}</span>
+          </button>
+        `;
+      }).join('');
+
+      if (q.answered) {
+        feedbackBox.classList.remove('hidden');
+        const iconEl = document.getElementById('feedback-icon');
+        const titleEl = document.getElementById('feedback-title');
+        const reviewStatusEl = document.getElementById('feedback-review-status');
+
+        if (q.isCorrect) {
+          feedbackBox.className = 'fade-in rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5 space-y-3';
+          iconEl.textContent = '✓';
+          iconEl.className = 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold';
+          titleEl.textContent = '正解！';
+          titleEl.className = 'font-bold text-base text-emerald-800';
+        } else if (q.isDontKnow) {
+          feedbackBox.className = 'fade-in rounded-xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5 space-y-3';
+          iconEl.textContent = '?';
+          iconEl.className = 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500 text-white text-xs font-bold';
+          titleEl.textContent = '分からない（復習リストへ記録）';
+          titleEl.className = 'font-bold text-base text-amber-900';
+        } else {
+          feedbackBox.className = 'fade-in rounded-xl border border-rose-200 bg-rose-50/80 p-4 sm:p-5 space-y-3';
+          iconEl.textContent = '✕';
+          iconEl.className = 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold';
+          titleEl.textContent = '不正解';
+          titleEl.className = 'font-bold text-base text-rose-800';
+        }
+
+        if (q.reviewActionMsg) {
+          reviewStatusEl.textContent = q.reviewActionMsg;
+          reviewStatusEl.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-white/90 text-slate-700 border border-slate-200';
+          reviewStatusEl.classList.remove('hidden');
+        } else {
+          reviewStatusEl.classList.add('hidden');
+        }
+
+        document.getElementById('feedback-meaning').textContent = q.item.meaning;
+        const noteWrap = document.getElementById('feedback-note-wrap');
+        if (q.item.note) {
+          noteWrap.classList.remove('hidden');
+          document.getElementById('feedback-note').textContent = q.item.note;
+        } else {
+          noteWrap.classList.add('hidden');
+        }
+
+        document.getElementById('quiz-next-label').textContent =
+          num === total ? '結果を見る' : '次の問題へ';
+      } else {
+        feedbackBox.classList.add('hidden');
+      }
+    }
+
+    function revealChoices() {
+      if (!state.quiz) return;
+      state.quiz.choicesRevealed = true;
+      renderQuizQuestion();
+    }
+
+    function answerChoice(choiceIndex) {
+      const qSession = state.quiz;
+      if (!qSession) return;
+      const q = qSession.questions[qSession.currentIndex];
+      if (q.answered || !qSession.choicesRevealed) return;
+      if (choiceIndex < 0 || choiceIndex >= q.choices.length) return;
+
+      const picked = q.choices[choiceIndex];
+      q.answered = true;
+      q.selectedIndex = choiceIndex;
+      q.isCorrect = picked.isCorrect;
+      q.isDontKnow = picked.isDontKnow;
+
+      const key = q.item.key;
+      const inReview = Boolean(state.reviewMap[key]);
+
+      if (!q.isCorrect) {
+        // 不正解または「分からない」→ 復習リストに自動記録・回数インクリメント・復習正答進捗を0にリセット
+        const prevCount = inReview ? (state.reviewMap[key].wrongCount || 1) : 0;
+        const hadProgress = inReview && (state.reviewMap[key].reviewCorrectCount || 0) > 0;
+        state.reviewMap[key] = {
+          key,
+          word: q.item.word,
+          meaning: q.item.meaning,
+          note: q.item.note || '',
+          list: q.item.list || '',
+          wrongCount: prevCount + 1,
+          reviewCorrectCount: 0,
+          updatedAt: new Date().toISOString()
+        };
+        saveReviewData();
+        q.reviewActionMsg = hadProgress
+          ? `復習リストに記録（ミス ×${prevCount + 1}・進捗 0/2 にリセット）`
+          : `復習リストに記録（ミス ×${prevCount + 1}）`;
+      } else {
+        // 正解時：通常テストでは復習リストから削除しない！
+        // 復習テスト（mode === 'review'）で2回連続正解＆removeOnCorrectオンのときのみ削除
+        if (qSession.mode === 'review' && inReview) {
+          const nextCorrect = (state.reviewMap[key].reviewCorrectCount || 0) + 1;
+          if (qSession.removeOnCorrect && nextCorrect >= 2) {
+            delete state.reviewMap[key];
+            saveReviewData();
+            q.reviewActionMsg = '復習 2/2 正解 → 復習リストから外しました！';
+          } else {
+            state.reviewMap[key].reviewCorrectCount = nextCorrect;
+            state.reviewMap[key].updatedAt = new Date().toISOString();
+            saveReviewData();
+            if (nextCorrect === 1) {
+              q.reviewActionMsg = '復習 1/2 正解（あと1回正解で卒業）';
+            } else {
+              q.reviewActionMsg = `復習 ${nextCorrect}回正解（設定により残留中）`;
+            }
+          }
+        } else if (inReview) {
+          const rc = state.reviewMap[key].reviewCorrectCount || 0;
+          q.reviewActionMsg = `復習リストに残留中（復習 ${rc}/2）`;
+        } else {
+          q.reviewActionMsg = '';
+        }
+      }
+
+      updateHeaderBadges();
+      renderQuizQuestion();
+    }
+
+    function nextQuestionOrResult() {
+      const qSession = state.quiz;
+      if (!qSession) return;
+      const q = qSession.questions[qSession.currentIndex];
+      if (!q.answered) return;
+
+      if (qSession.currentIndex + 1 < qSession.questions.length) {
+        qSession.currentIndex += 1;
+        qSession.choicesRevealed = !qSession.hideChoices;
+        renderQuizQuestion();
+      } else {
+        stopStudyTimer(true);
+        renderResultView();
+        switchView('result');
+      }
+    }
+
+    function renderResultView() {
+      const qSession = state.quiz;
+      if (!qSession) return;
+      const total = qSession.questions.length;
+      const correctCount = qSession.questions.filter(q => q.isCorrect).length;
+      const wrongCount = total - correctCount;
+      const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+      document.getElementById('result-mode-label').textContent = qSession.label;
+      document.getElementById('result-score').textContent = `${correctCount} / ${total}`;
+      document.getElementById('result-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('result-wrong-count').textContent = String(wrongCount);
+      document.getElementById('result-elapsed-time').textContent = formatDurationJa(state.timer.sessionSeconds);
+      const todayTotalSec = state.studyTimeByDate[getLocalDateKey()] || 0;
+      document.getElementById('result-today-study-note').textContent = `今日の累計テスト時間：${formatDurationJa(todayTotalSec)}`;
+
+      const retryWrongBtn = document.getElementById('result-retry-wrong-btn');
+      if (wrongCount > 0) {
+        retryWrongBtn.classList.remove('hidden');
+        retryWrongBtn.textContent = `間違えた問題だけ復習する（${wrongCount}問）`;
+      } else {
+        retryWrongBtn.classList.add('hidden');
+      }
+
+      const listEl = document.getElementById('result-answers-list');
+      listEl.innerHTML = qSession.questions.map((q, idx) => {
+        const pickedText = q.selectedIndex !== null ? q.choices[q.selectedIndex].text : '-';
+        const badge = q.isCorrect
+          ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">正解</span>'
+          : q.isDontKnow
+            ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">分からない</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">不正解</span>';
+        return `
+          <div class="py-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-slate-400">#${idx + 1}</span>
+                <span class="font-bold text-slate-900 text-base">${escapeHtml(q.item.word)}</span>
+                <button type="button" data-speak="${escapeHtml(q.item.word)}" title="発音を再生"
+                  class="text-indigo-600 hover:text-indigo-800 p-1 rounded-full hover:bg-indigo-50 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z"/></svg>
+                </button>
+              </div>
+              ${badge}
+            </div>
+            <div class="text-sm space-y-0.5">
+              <p><span class="text-slate-500 font-medium">正解：</span><span class="font-bold text-slate-900">${escapeHtml(q.item.meaning)}</span></p>
+              ${!q.isCorrect ? `<p><span class="text-slate-500 font-medium">あなたの解答：</span><span class="text-rose-700 font-semibold">${escapeHtml(pickedText)}</span></p>` : ''}
+              ${q.item.note ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 mt-1.5 border border-slate-100">${escapeHtml(q.item.note)}</p>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. 復元（Keepテキスト / JSON） & JSON書き出し・読み込み
+    // =========================================================================
+    function restoreReviewFromText(rawText, replaceAll) {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) {
+        showToast('復元するテキストまたは JSON を貼り付けてください。', 'error');
+        return;
+      }
+
+      let importedEntries = [];
+
+      // まず JSON としてパースを試みる
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            importedEntries = parsed;
+          } else if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.reviewList)) {
+              importedEntries = parsed.reviewList;
+            } else if (parsed.reviewMap && typeof parsed.reviewMap === 'object') {
+              importedEntries = Object.values(parsed.reviewMap);
+            } else {
+              importedEntries = Object.values(parsed);
+            }
+          }
+        } catch (e) {
+          // JSONでなければKeepテキストとしてパースへフォールバック
+        }
+      }
+
+      if (importedEntries.length === 0) {
+        importedEntries = parseKeepVocabText(trimmed);
+      }
+
+      let restoredTimeDays = 0;
+      if (trimmed.startsWith('{')) {
+        try {
+          const parsedObj = JSON.parse(trimmed);
+          if (parsedObj && parsedObj.studyTimeByDate && typeof parsedObj.studyTimeByDate === 'object') {
+            if (replaceAll) {
+              state.studyTimeByDate = {};
+            }
+            for (const [dKey, secVal] of Object.entries(parsedObj.studyTimeByDate)) {
+              const sec = Number(secVal) || 0;
+              if (/^\d{4}-\d{2}-\d{2}$/.test(dKey) && sec > 0) {
+                state.studyTimeByDate[dKey] = replaceAll
+                  ? sec
+                  : Math.max(state.studyTimeByDate[dKey] || 0, sec);
+                restoredTimeDays++;
+              }
+            }
+            saveStudyTimeData();
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      const valid = importedEntries.filter(x => x && x.word && x.meaning);
+      if (valid.length === 0 && restoredTimeDays === 0) {
+        showToast('有効な単語データを検出できませんでした。形式を確認してください。', 'error');
+        return;
+      }
+      if (valid.length === 0 && restoredTimeDays > 0) {
+        updateHeaderBadges();
+        renderStudyTimeCard();
+        document.getElementById('restore-review-textarea').value = '';
+        showToast(`学習時間記録（${restoredTimeDays}日分）を復元しました！`, 'success');
+        return;
+      }
+
+      if (replaceAll) {
+        state.reviewMap = {};
+      }
+
+      let addedOrUpdated = 0;
+      for (const entry of valid) {
+        const key = normalizeKey(entry.word);
+        // 既存プールに一致する単語があれば解説やリスト名を補完
+        const poolMatch = state.vocabPool.find(w => w.key === key);
+        const existing = state.reviewMap[key];
+        const count = Number(entry.wrongCount) > 0 ? Number(entry.wrongCount) : 1;
+
+        const rc = Number(entry.reviewCorrectCount) > 0 ? Number(entry.reviewCorrectCount) : 0;
+        state.reviewMap[key] = {
+          key,
+          word: entry.word.trim(),
+          meaning: entry.meaning.trim(),
+          note: (entry.note || (poolMatch ? poolMatch.note : '') || '').trim(),
+          list: (entry.list || (poolMatch ? poolMatch.list : '復習メモより復元')),
+          wrongCount: existing && !replaceAll ? Math.max(existing.wrongCount || 1, count) : count,
+          reviewCorrectCount: existing && !replaceAll ? Math.max(existing.reviewCorrectCount || 0, rc) : rc,
+          updatedAt: new Date().toISOString()
+        };
+        addedOrUpdated++;
+      }
+
+      saveReviewData();
+      updateHeaderBadges();
+      renderReviewTab();
+      document.getElementById('restore-review-textarea').value = '';
+      showToast(`${addedOrUpdated} 語を復習リストに${replaceAll ? '上書き復元' : 'マージ復元'}しました！`, 'success');
+    }
+
+    function exportReviewJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        app: 'tokodai-vocab-quiz',
+        reviewList: Object.values(state.reviewMap),
+        studyTimeByDate: state.studyTimeByDate
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      a.download = `tokodai_vocab_review_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('復習リストを JSON ファイルとして書き出しました。', 'success');
+    }
+
+    // =========================================================================
+    // 7.5 英文写真リサイズ & Gemini API 単語抽出
+    // =========================================================================
+    function resizeImageFileToJpeg(file, maxEdge = 1600, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('画像の読み込みに失敗しました。'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('画像ファイルとして認識できませんでした。'));
+          img.onload = () => {
+            try {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxEdge || h > maxEdge) {
+                if (w >= h) {
+                  h = Math.round((h * maxEdge) / w);
+                  w = maxEdge;
+                } else {
+                  w = Math.round((w * maxEdge) / h);
+                  h = maxEdge;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              const base64 = dataUrl.split(',')[1];
+              resolve({
+                id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                base64,
+                mimeType: 'image/jpeg',
+                previewUrl: dataUrl
+              });
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function callGeminiVocabExtractor(apiKey, modelName, images) {
+      const promptText = [
+        'あなたは東京科学大学（旧・東京工業大学）の英語入試に精通した英語講師です。',
+        '添付された英文の写真からテキストを読み取り、以下の基準で英単語・熟語を抽出してください。',
+        '',
+        '【抽出基準】',
+        '1. 「ターゲット1900」レベルの標準的な受験単語や中学・高校基礎単語は除外する。',
+        '2. ターゲット1900よりハイレベルだが、東工大（東京科学大学）レベルの理系・評論文の長文読解では重要となる単語・熟語・学術表現・発展的意味（多義語）を厳選して抽出する。',
+        '3. 各項目について以下のJSON形式で出力する：',
+        '   - word: 英単語・熟語（必要なら (動) (形) (名) (副) (熟) などの品詞ラベルを添える）',
+        '   - meaning: 文脈に即した正確で簡潔な日本語訳',
+        '   - note: 1〜2文の簡潔な解説（語源や覚え方、東工大長文での使われ方や文脈上のポイント）',
+        '4. suggestedListTitle には英文のテーマを表す短い日本語タイトル（例：「気候変動と生態系」「認知科学の英文」など）を入れる。',
+        '',
+        '必ず以下のJSON構造のみを返してください：',
+        '{"suggestedListTitle":"...","words":[{"word":"...","meaning":"...","note":"..."}]}'
+      ].join('\n');
+
+      const parts = [{ text: promptText }];
+      for (const img of images) {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.base64
+          }
+        });
+      }
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+
+      const textOut = data && data.candidates && data.candidates[0] &&
+        data.candidates[0].content && data.candidates[0].content.parts &&
+        data.candidates[0].content.parts.map(p => p.text || '').join('');
+      if (!textOut) {
+        throw new Error('AIからの応答が空でした。写真の文字が鮮明か確認してください。');
+      }
+
+      let cleanJson = textOut.trim();
+      const fenceMatch = cleanJson.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) cleanJson = fenceMatch[1].trim();
+
+      const parsed = JSON.parse(cleanJson);
+      if (!parsed || !Array.isArray(parsed.words)) {
+        throw new Error('AIの応答形式を解析できませんでした。');
+      }
+      return parsed;
+    }
+
+    async function extractVocabFromPhotos() {
+      const errorBox = document.getElementById('photo-error-box');
+      errorBox.classList.add('hidden');
+
+      if (!state.geminiApiKey) {
+        errorBox.textContent = '先に上の「Gemini API キー設定」に API キーを入力して「保存」を押してください。';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+      if (state.photoImages.length === 0) {
+        errorBox.textContent = '英文の写真を1枚以上選択してください。';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      state.isExtractingPhoto = true;
+      document.getElementById('photo-status-text').textContent = 'AI が英文を読み取り、東工大レベルの重要単語を選定しています...';
+      renderPhotoAddSection();
+
+      const candidates = [state.geminiModel, 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
+        .filter((v, i, a) => v && a.indexOf(v) === i);
+
+      let result = null;
+      let lastErr = null;
+      for (const modelName of candidates) {
+        try {
+          result = await callGeminiVocabExtractor(state.geminiApiKey, modelName, state.photoImages);
+          if (modelName !== state.geminiModel) {
+            state.geminiModel = modelName;
+            try { localStorage.setItem(STORAGE_KEY_GEMINI_MODEL, modelName); } catch (e) {}
+          }
+          break;
+        } catch (err) {
+          lastErr = err;
+          // モデル未対応(404)のときだけ次の候補モデルへ自動フォールバック
+          if (err && err.status === 404) continue;
+          break;
+        }
+      }
+
+      state.isExtractingPhoto = false;
+
+      if (!result) {
+        errorBox.textContent = `抽出に失敗しました：${(lastErr && lastErr.message) || '通信エラー'}`;
+        errorBox.classList.remove('hidden');
+        document.getElementById('photo-status-text').textContent = 'API キーや通信状態を確認して再試行してください。';
+        renderPhotoAddSection();
+        return;
+      }
+
+      const listNameInput = document.getElementById('photo-list-name');
+      if (!listNameInput.value.trim() && result.suggestedListTitle) {
+        const now = new Date();
+        listNameInput.value = `【追加】${result.suggestedListTitle} (${now.getMonth() + 1}/${now.getDate()})`;
+      }
+
+      state.photoExtractedItems = result.words
+        .filter(w => w && w.word && w.meaning)
+        .map(w => ({
+          word: String(w.word).trim(),
+          meaning: String(w.meaning).trim(),
+          note: String(w.note || '').trim(),
+          selected: true
+        }));
+
+      document.getElementById('photo-status-text').textContent =
+        `${state.photoExtractedItems.length} 語の重要単語を抽出しました！内容を確認して「出題リストに追加」を押してください。`;
+      renderPhotoAddSection();
+      if (state.photoExtractedItems.length > 0) {
+        showToast(`${state.photoExtractedItems.length} 語を抽出しました！`, 'success');
+      } else {
+        errorBox.textContent = '該当するハイレベル単語が見つかりませんでした。文字が鮮明な写真でお試しください。';
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 8. イベントリスナー登録
+    // =========================================================================
+    function bindEvents() {
+      // タブ切替
+      document.querySelectorAll('#main-tabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchView('tab', btn.dataset.tab);
+        });
+      });
+
+      // 通常テスト設定
+      document.getElementById('normal-list-select').addEventListener('change', e => {
+        state.normalSettings.list = e.target.value;
+        renderNormalTab();
+      });
+
+      document.querySelectorAll('.normal-count-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.normalSettings.count = btn.dataset.count;
+          renderNormalTab();
+        });
+      });
+
+      document.getElementById('normal-hide-choices').addEventListener('change', e => {
+        state.normalSettings.hideChoices = e.target.checked;
+      });
+
+      document.getElementById('loaded-lists-grid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pick-list]');
+        if (!btn) return;
+        state.normalSettings.list = btn.dataset.pickList;
+        renderNormalTab();
+        showToast(`「${btn.dataset.pickList}」を選択しました`);
+      });
+
+      document.getElementById('start-normal-btn').addEventListener('click', () => {
+        const pool = getPoolForList(state.normalSettings.list);
+        const shuffled = shuffleArray(pool);
+        const count = state.normalSettings.count === 'all'
+          ? shuffled.length
+          : Math.min(parseInt(state.normalSettings.count, 10), shuffled.length);
+        startQuiz({
+          mode: 'normal',
+          label: state.normalSettings.list === 'all' ? '通常テスト（全リスト）' : `通常テスト（${state.normalSettings.list}）`,
+          items: shuffled.slice(0, count),
+          hideChoices: state.normalSettings.hideChoices,
+          removeOnCorrect: false,
+          sourceList: state.normalSettings.list,
+          requestedCount: state.normalSettings.count
+        });
+      });
+
+      // 復習テスト設定
+      document.querySelectorAll('.review-order-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reviewSettings.order = btn.dataset.order;
+          renderReviewTab();
+        });
+      });
+
+      document.querySelectorAll('.review-count-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reviewSettings.count = btn.dataset.count;
+          renderReviewTab();
+        });
+      });
+
+      document.getElementById('review-remove-on-correct').addEventListener('change', e => {
+        state.reviewSettings.removeOnCorrect = e.target.checked;
+      });
+
+      document.getElementById('review-hide-choices').addEventListener('change', e => {
+        state.reviewSettings.hideChoices = e.target.checked;
+      });
+
+      document.getElementById('start-review-btn').addEventListener('click', () => {
+        const entries = Object.values(state.reviewMap);
+        if (entries.length === 0) return;
+        let ordered = state.reviewSettings.order === 'mistakes'
+          ? [...entries].sort((a, b) => (b.wrongCount || 1) - (a.wrongCount || 1))
+          : shuffleArray(entries);
+        const count = state.reviewSettings.count === 'all'
+          ? ordered.length
+          : Math.min(parseInt(state.reviewSettings.count, 10), ordered.length);
+        startQuiz({
+          mode: 'review',
+          label: '復習テスト',
+          items: ordered.slice(0, count),
+          hideChoices: state.reviewSettings.hideChoices,
+          removeOnCorrect: state.reviewSettings.removeOnCorrect,
+          order: state.reviewSettings.order,
+          requestedCount: state.reviewSettings.count
+        });
+      });
+
+      // 復習リスト個別削除・読み上げ
+      document.getElementById('review-list-container').addEventListener('click', e => {
+        const speakBtn = e.target.closest('[data-speak]');
+        if (speakBtn) {
+          speakWord(speakBtn.dataset.speak);
+          return;
+        }
+        const remBtn = e.target.closest('[data-remove-review]');
+        if (remBtn) {
+          const key = remBtn.dataset.removeReview;
+          delete state.reviewMap[key];
+          saveReviewData();
+          updateHeaderBadges();
+          renderReviewTab();
+          showToast('復習リストから削除しました');
+        }
+      });
+
+      document.getElementById('clear-review-btn').addEventListener('click', () => {
+        state.reviewMap = {};
+        saveReviewData();
+        updateHeaderBadges();
+        renderReviewTab();
+        showToast('復習リストをすべて削除しました');
+      });
+
+      // Keep形式ワンクリックコピー
+      document.getElementById('copy-keep-review-btn').addEventListener('click', () => {
+        const text = formatReviewForKeep();
+        if (!text) {
+          showToast('コピーする復習単語がまだありません。', 'error');
+          return;
+        }
+        copyTextToClipboard(text)
+          .then(() => showToast('Keep「復習用英単語リスト」形式でコピーしました！', 'success'))
+          .catch(() => showToast('クリップボードへのコピーに失敗しました。', 'error'));
+      });
+
+      // JSON書き出し・読み込み
+      document.getElementById('export-json-btn').addEventListener('click', exportReviewJson);
+
+      document.getElementById('import-json-input').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          restoreReviewFromText(reader.result, false);
+          e.target.value = '';
+        };
+        reader.onerror = () => showToast('ファイルの読み込みに失敗しました。', 'error');
+        reader.readAsText(file);
+      });
+
+      // 貼り付け復元
+      document.getElementById('restore-merge-btn').addEventListener('click', () => {
+        restoreReviewFromText(document.getElementById('restore-review-textarea').value, false);
+      });
+      document.getElementById('restore-replace-btn').addEventListener('click', () => {
+        restoreReviewFromText(document.getElementById('restore-review-textarea').value, true);
+      });
+
+      // 写真から単語を追加イベント
+      document.getElementById('toggle-api-guide-btn').addEventListener('click', () => {
+        document.getElementById('api-guide-box').classList.toggle('hidden');
+      });
+
+      document.getElementById('save-gemini-key-btn').addEventListener('click', () => {
+        const val = document.getElementById('gemini-api-key-input').value.trim();
+        if (!val) {
+          showToast('API キーを入力してください。', 'error');
+          return;
+        }
+        state.geminiApiKey = val;
+        try { localStorage.setItem(STORAGE_KEY_GEMINI_KEY, val); } catch (e) {}
+        renderPhotoAddSection();
+        showToast('Gemini API キーをこの端末に保存しました！', 'success');
+      });
+
+      document.getElementById('clear-gemini-key-btn').addEventListener('click', () => {
+        state.geminiApiKey = '';
+        document.getElementById('gemini-api-key-input').value = '';
+        try { localStorage.removeItem(STORAGE_KEY_GEMINI_KEY); } catch (e) {}
+        renderPhotoAddSection();
+        showToast('API キーを削除しました');
+      });
+
+      document.getElementById('gemini-model-select').addEventListener('change', e => {
+        state.geminiModel = e.target.value;
+        try { localStorage.setItem(STORAGE_KEY_GEMINI_MODEL, state.geminiModel); } catch (err) {}
+      });
+
+      document.getElementById('photo-file-input').addEventListener('change', async e => {
+        const files = Array.from(e.target.files || []).slice(0, 4);
+        if (files.length === 0) return;
+        const errorBox = document.getElementById('photo-error-box');
+        errorBox.classList.add('hidden');
+        try {
+          const resized = await Promise.all(files.map(f => resizeImageFileToJpeg(f)));
+          state.photoImages = [...state.photoImages, ...resized].slice(0, 4);
+          renderPhotoAddSection();
+          showToast(`${resized.length} 枚の写真を読み込みました`);
+        } catch (err) {
+          errorBox.textContent = err.message || '写真の読み込みに失敗しました。';
+          errorBox.classList.remove('hidden');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('photo-thumbs-grid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-remove-photo]');
+        if (!btn) return;
+        const id = btn.dataset.removePhoto;
+        state.photoImages = state.photoImages.filter(img => img.id !== id);
+        renderPhotoAddSection();
+      });
+
+      document.getElementById('extract-photo-btn').addEventListener('click', extractVocabFromPhotos);
+
+      document.getElementById('photo-result-list').addEventListener('change', e => {
+        const cb = e.target.closest('[data-photo-item-idx]');
+        if (!cb) return;
+        const idx = parseInt(cb.dataset.photoItemIdx, 10);
+        if (state.photoExtractedItems[idx]) {
+          state.photoExtractedItems[idx].selected = cb.checked;
+          renderPhotoAddSection();
+        }
+      });
+
+      document.getElementById('photo-copy-keep-btn').addEventListener('click', () => {
+        const picked = state.photoExtractedItems.filter(x => x.selected);
+        if (picked.length === 0) {
+          showToast('コピーする単語が選択されていません。', 'error');
+          return;
+        }
+        const title = document.getElementById('photo-list-name').value.trim() || '東工大英語 抽出単語';
+        const lines = [title, ''];
+        picked.forEach((item, i) => {
+          lines.push(`**${i + 1}. ${item.word}**`);
+          lines.push(`意味: ${item.meaning}`);
+          if (item.note) lines.push(`説明: ${item.note}`);
+          lines.push('');
+        });
+        copyTextToClipboard(lines.join('\n'))
+          .then(() => showToast('Keep 貼り付け形式でコピーしました！', 'success'))
+          .catch(() => showToast('コピーに失敗しました。', 'error'));
+      });
+
+      document.getElementById('photo-add-to-quiz-btn').addEventListener('click', () => {
+        const picked = state.photoExtractedItems.filter(x => x.selected);
+        if (picked.length === 0) {
+          showToast('追加する単語を1つ以上チェックしてください。', 'error');
+          return;
+        }
+        const rawTitle = document.getElementById('photo-list-name').value.trim();
+        const now = new Date();
+        const defaultName = `写真抽出リスト (${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()})`;
+        const listName = rawTitle || defaultName;
+
+        state.customLists.unshift({
+          id: `custom_${Date.now()}`,
+          name: listName,
+          items: picked.map(p => [p.word, p.meaning, p.note || ''])
+        });
+        saveCustomLists();
+        rebuildVocabPool();
+        updateHeaderBadges();
+
+        state.photoImages = [];
+        state.photoExtractedItems = [];
+        document.getElementById('photo-list-name').value = '';
+        document.getElementById('photo-status-text').textContent = '英文の写真を選ぶと、重要単語を自動で抜き出します。';
+        renderAddTab();
+        renderNormalTab();
+        showToast(`「${listName}」（${picked.length}語）を出題リストに追加しました！`, 'success');
+      });
+
+      // 単語を追加タブ（テキスト貼り付け）
+      const addRawEl = document.getElementById('add-raw-text');
+      const addBtn = document.getElementById('add-words-btn');
+      const addPreviewBox = document.getElementById('add-preview-box');
+      const addPreviewList = document.getElementById('add-preview-list');
+      const addPreviewStatus = document.getElementById('add-preview-status');
+
+      function updateAddPreview() {
+        const parsed = parseKeepVocabText(addRawEl.value);
+        state.parsedAddItems = parsed;
+        if (parsed.length === 0) {
+          addBtn.disabled = true;
+          addPreviewBox.classList.add('hidden');
+          addPreviewStatus.textContent = addRawEl.value.trim()
+            ? '単語を検出できませんでした。「word：意味」または Keep の形式を確認してください。'
+            : 'テキストを貼り付けると自動で単語を検出します。';
+          return;
+        }
+        addBtn.disabled = false;
+        addPreviewBox.classList.remove('hidden');
+        addPreviewStatus.textContent = `${parsed.length} 語の英単語を検出しました。`;
+        addPreviewList.innerHTML = parsed.map((p, i) => `
+          <div class="bg-white rounded-lg border border-slate-200 px-3 py-2">
+            <div class="font-bold text-slate-900">${i + 1}. ${escapeHtml(p.word)}</div>
+            <div class="text-xs text-slate-700">${escapeHtml(p.meaning)}</div>
+            ${p.note ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.note)}</div>` : ''}
+          </div>
+        `).join('');
+      }
+
+      addRawEl.addEventListener('input', updateAddPreview);
+
+      document.getElementById('clear-add-btn').addEventListener('click', () => {
+        document.getElementById('add-list-name').value = '';
+        addRawEl.value = '';
+        updateAddPreview();
+      });
+
+      addBtn.addEventListener('click', () => {
+        if (state.parsedAddItems.length === 0) return;
+        const rawTitle = document.getElementById('add-list-name').value.trim();
+        const now = new Date();
+        const defaultName = `追加リスト (${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()})`;
+        const listName = rawTitle || defaultName;
+
+        state.customLists.unshift({
+          id: `custom_${Date.now()}`,
+          name: listName,
+          items: state.parsedAddItems.map(p => [p.word, p.meaning, p.note || ''])
+        });
+        saveCustomLists();
+        rebuildVocabPool();
+        updateHeaderBadges();
+
+        const addedCount = state.parsedAddItems.length;
+        document.getElementById('add-list-name').value = '';
+        addRawEl.value = '';
+        updateAddPreview();
+        renderAddTab();
+        renderNormalTab();
+        showToast(`「${listName}」（${addedCount}語）を出題リストに追加しました！`, 'success');
+      });
+
+      document.getElementById('custom-lists-container').addEventListener('click', e => {
+        const delBtn = e.target.closest('[data-delete-custom]');
+        if (!delBtn) return;
+        const id = delBtn.dataset.deleteCustom;
+        state.customLists = state.customLists.filter(l => l.id !== id);
+        saveCustomLists();
+        rebuildVocabPool();
+        updateHeaderBadges();
+        renderAddTab();
+        renderNormalTab();
+        showToast('追加リストを削除しました');
+      });
+
+      // クイズ画面ボタン
+      document.getElementById('quiz-speak-btn').addEventListener('click', () => {
+        if (!state.quiz) return;
+        const q = state.quiz.questions[state.quiz.currentIndex];
+        speakWord(q.item.word);
+      });
+
+      document.getElementById('reveal-choices-btn').addEventListener('click', revealChoices);
+
+      document.getElementById('quiz-choices-area').addEventListener('click', e => {
+        const btn = e.target.closest('[data-choice-idx]');
+        if (!btn) return;
+        answerChoice(parseInt(btn.dataset.choiceIdx, 10));
+      });
+
+      document.getElementById('quiz-next-btn').addEventListener('click', nextQuestionOrResult);
+
+      document.getElementById('quiz-abort-btn').addEventListener('click', () => {
+        stopStudyTimer(true);
+        const backTab = state.quiz && state.quiz.mode === 'review' ? 'review' : 'normal';
+        state.quiz = null;
+        switchView('tab', backTab);
+      });
+
+      document.getElementById('reset-study-time-btn').addEventListener('click', () => {
+        const now = Date.now();
+        if (now > state.timer.resetConfirmUntil) {
+          state.timer.resetConfirmUntil = now + 4000;
+          showToast('本当にリセットする場合は、4秒以内にもう一度押してください。');
+          return;
+        }
+        state.timer.resetConfirmUntil = 0;
+        state.studyTimeByDate = {};
+        saveStudyTimeData();
+        updateHeaderBadges();
+        renderStudyTimeCard();
+        showToast('学習時間の記録をリセットしました');
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          flushStudyTimer(true);
+          state.timer.lastTickAt = null;
+        } else if (state.view === 'quiz' && state.quiz) {
+          state.timer.lastTickAt = Date.now();
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        flushStudyTimer(true);
+      });
+
+      // 結果画面ボタン
+      document.getElementById('result-answers-list').addEventListener('click', e => {
+        const speakBtn = e.target.closest('[data-speak]');
+        if (speakBtn) speakWord(speakBtn.dataset.speak);
+      });
+
+      document.getElementById('result-retry-wrong-btn').addEventListener('click', () => {
+        if (!state.quiz) return;
+        const wrongItems = state.quiz.questions.filter(q => !q.isCorrect).map(q => q.item);
+        if (wrongItems.length === 0) return;
+        startQuiz({
+          mode: 'review',
+          label: '間違えた問題の再復習',
+          items: wrongItems,
+          hideChoices: state.quiz.hideChoices,
+          removeOnCorrect: state.reviewSettings.removeOnCorrect
+        });
+      });
+
+      document.getElementById('result-retry-same-btn').addEventListener('click', () => {
+        const cfg = state.lastSessionConfig;
+        if (!cfg) {
+          switchView('tab', 'normal');
+          return;
+        }
+        if (cfg.mode === 'normal') {
+          const pool = getPoolForList(cfg.sourceList || 'all');
+          const shuffled = shuffleArray(pool);
+          const count = cfg.requestedCount === 'all'
+            ? shuffled.length
+            : Math.min(parseInt(cfg.requestedCount || '10', 10), shuffled.length);
+          startQuiz({
+            ...cfg,
+            items: shuffled.slice(0, count)
+          });
+        } else if (cfg.mode === 'review') {
+          const entries = Object.values(state.reviewMap);
+          if (entries.length === 0) {
+            showToast('復習対象の単語がすべてクリアされました！', 'success');
+            switchView('tab', 'review');
+            return;
+          }
+          const ordered = cfg.order === 'mistakes'
+            ? [...entries].sort((a, b) => (b.wrongCount || 1) - (a.wrongCount || 1))
+            : shuffleArray(entries);
+          const count = cfg.requestedCount === 'all'
+            ? ordered.length
+            : Math.min(parseInt(cfg.requestedCount || '10', 10), ordered.length);
+          startQuiz({
+            ...cfg,
+            items: ordered.slice(0, count)
+          });
+        } else {
+          startQuiz({ ...cfg, items: shuffleArray(cfg.items) });
+        }
+      });
+
+      document.getElementById('result-back-btn').addEventListener('click', () => {
+        const backTab = state.quiz && state.quiz.mode === 'review' ? 'review' : 'normal';
+        state.quiz = null;
+        switchView('tab', backTab);
+      });
+
+      // キーボードショートカット
+      document.addEventListener('keydown', e => {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (state.view !== 'quiz' || !state.quiz) return;
+
+        const q = state.quiz.questions[state.quiz.currentIndex];
+
+        if (!state.quiz.choicesRevealed && !q.answered) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            revealChoices();
+          }
+          return;
+        }
+
+        if (!q.answered) {
+          if (e.key >= '1' && e.key <= '5') {
+            e.preventDefault();
+            answerChoice(parseInt(e.key, 10) - 1);
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          nextQuestionOrResult();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. 初期化
+    // =========================================================================
+    function init() {
+      loadPersistedData();
+      rebuildVocabPool();
+      bindEvents();
+      switchView('tab', 'normal');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
